@@ -31,11 +31,12 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: 'go.mod'
-      - run: make install
+      - uses: go-task/setup-task@v2
+      - run: task install
       - id: lint
-        run: make lint
+        run: task lint
       - id: test
-        run: make test
+        run: task test
       - uses: actions/upload-artifact@v7
         with:
           name: coverage
@@ -68,6 +69,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: 'go.mod'
+      - uses: go-task/setup-task@v2
 
       - name: Set env vars (push)
         if: github.event_name == 'push'
@@ -83,7 +85,7 @@ jobs:
         run: echo "BUILD_VERSION=${{ github.event.release.tag_name }}" >> $GITHUB_ENV
 
       - name: Build
-        run: make build archive
+        run: task build archive
 
       - uses: actions/upload-artifact@v7
         with:
@@ -101,6 +103,7 @@ jobs:
       DOCKER_BASE_ARGS: --push --platform linux/amd64,linux/arm64,linux/arm
     steps:
       - uses: actions/checkout@v7
+      - uses: go-task/setup-task@v2
       - uses: docker/setup-buildx-action@v4
       - uses: docker/setup-qemu-action@v4
         with:
@@ -139,7 +142,7 @@ jobs:
           merge-multiple: true
 
       - name: Publish container image
-        run: make docker
+        run: task docker
 
       - name: Publish artifacts to release
         uses: softprops/action-gh-release@v3

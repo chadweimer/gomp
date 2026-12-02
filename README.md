@@ -269,49 +269,49 @@ $ ./gomp [GLOBAL FLAGS] images optimize [ARGUMENTS...]
 
 ## Building
 
-This repository uses make. The simplest way to build the entire project is to issue the following command at the root of the repository:
+This repository uses [go-task](https://taskfile.dev). The simplest way to build the entire project is to issue the following command at the root of the repository:
 
 ```bash
-make
+task
 ```
 
-The sections below describe additional operations that are available, though it is not a complete list. Refer the the [Makefile](Makefile) for more.
+The sections below describe additional operations that are available, though it is not a complete list. Refer to [Taskfile.yml](Taskfile.yml) or run `task --list` for more.
 
 ### Installing Dependencies
 
 ```bash
-make install
+task install
 ```
 
-The equivalent for uninstalling is `make uninstall`.
+The equivalent for uninstalling is `task uninstall`.
 
 ### Linting
 
 ```bash
-make lint
+task lint
 ```
 
 ### Compiling
 
 ```bash
-make build
+task build
 ```
 
-The equivalent for cleaning is `make clean`.
+The equivalent for cleaning is `task clean`.
 
 ### Building Docker Images
 
 ```bash
-make docker
+task docker
 ```
 
 ### Creating Release Archives
 
 ```bash
-make archive
+task archive
 ```
 
-These archives are deleted (cleaned) by the same `clean` target as above.
+These archives are deleted (cleaned) by the same `clean` task as above.
 
 ## Credits
 

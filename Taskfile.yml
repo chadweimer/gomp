@@ -1,0 +1,292 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: '3'
+
+run: 'once'
+
+vars:
+  TARGETOS: '{{.TARGETOS | default OS}}'
+  TARGETARCH: '{{.TARGETARCH | default ARCH}}'
+  REPO_NAME: '{{.REPO_NAME | default "chadweimer/gomp"}}'
+  GO_MODULE_NAME: '{{.GO_MODULE_NAME | default (printf "github.com/%s" .REPO_NAME)}}'
+  DOCKER_ARGS: '{{.DOCKER_ARGS | default (printf "--platform %s/%s" .TARGETOS .TARGETARCH)}}'
+  BUILD_VERSION: '{{.BUILD_VERSION | default ""}}'
+  ARCHIVE_SUFFIX: '{{if .BUILD_VERSION}}-{{.BUILD_VERSION}}{{end}}'
+  COPYRIGHT: 'Copyright © 2016-{{now | date "2006"}} Chad Weimer'
+  ROOT_BUILD_DIR: 'build'
+  BUILD_DIR: '{{.ROOT_BUILD_DIR}}/{{.TARGETOS}}/{{.TARGETARCH}}'
+  CLIENT_DIR: 'static'
+  CLIENT_BUILD_DIR: '{{.CLIENT_DIR}}/dist'
+  MODELS_CODEGEN_FILE: 'models/models.gen.go'
+  API_CODEGEN_FILE: 'api/routes.gen.go'
+  MOCKS_CODEGEN_DIR: 'mocks'
+
+tasks:
+  default:
+    deps: ['build']
+
+  docs:
+    desc: 'Generate CLI documentation in README.md'
+    cmds:
+      - 'go run ./... docs generate -o README.md --tagged'
+
+  install:
+    desc: 'Install client and server dependencies'
+    deps: ['install:client']
+    cmds:
+      - 'go get ./...'
+
+  install:client:
+    internal: true
+    dir: '{{.CLIENT_DIR}}'
+    sources:
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+    generates:
+      - 'node_modules/.modules.yaml'
+    cmds:
+      - 'pnpm install --frozen-lockfile --silent'
+
+  uninstall:
+    desc: 'Remove installed client dependencies'
+    dir: '{{.CLIENT_DIR}}'
+    cmds:
+      - 'pnpm run clear'
+
+  codegen:
+    desc: 'Generate server and client code'
+    deps: ['codegen:server', 'codegen:client']
+
+  codegen:client:
+    desc: 'Generate client TypeScript schema from OpenAPI spec'
+    deps: ['install:client']
+    dir: '{{.CLIENT_DIR}}'
+    sources:
+      - '../openapi.yaml'
+      - '../models.yaml'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+    generates:
+      - 'src/helpers/schema.gen.ts'
+    cmds:
+      - 'pnpm run codegen'
+
+  codegen:server:
+    desc: 'Generate Go models, API routes, and mocks'
+    deps: ['codegen:api', 'codegen:mocks']
+
+  codegen:models:
+    internal: true
+    sources:
+      - 'models.yaml'
+      - 'models/cfg.yaml'
+      - 'models/models.go'
+      - 'go.mod'
+      - 'go.sum'
+    generates:
+      - '{{.MODELS_CODEGEN_FILE}}'
+    cmds:
+      - 'go generate {{.GO_MODULE_NAME}}/models'
+
+  codegen:api:
+    internal: true
+    deps: ['codegen:models']
+    sources:
+      - '{{.MODELS_CODEGEN_FILE}}'
+      - 'openapi.yaml'
+      - 'api/cfg.yaml'
+      - 'api/api.go'
+      - 'go.mod'
+      - 'go.sum'
+    generates:
+      - '{{.API_CODEGEN_FILE}}'
+    cmds:
+      - 'go generate {{.GO_MODULE_NAME}}/api'
+
+  codegen:mocks:
+    internal: true
+    deps: ['codegen:mocks:db', 'codegen:mocks:fileaccess']
+
+  codegen:mocks:db:
+    internal: true
+    deps: ['codegen:models']
+    sources:
+      - '{{.MODELS_CODEGEN_FILE}}'
+      - 'db/**/*.go'
+      - 'go.mod'
+      - 'go.sum'
+      - exclude: '**/*.gen.go'
+    generates:
+      - '{{.MOCKS_CODEGEN_DIR}}/db/mocks.gen.go'
+    cmds:
+      - 'go generate {{.GO_MODULE_NAME}}/db'
+
+  codegen:mocks:fileaccess:
+    internal: true
+    deps: ['codegen:models']
+    sources:
+      - '{{.MODELS_CODEGEN_FILE}}'
+      - 'fileaccess/**/*.go'
+      - 'go.mod'
+      - 'go.sum'
+      - exclude: '**/*.gen.go'
+    generates:
+      - '{{.MOCKS_CODEGEN_DIR}}/fileaccess/mocks.gen.go'
+    cmds:
+      - 'go generate {{.GO_MODULE_NAME}}/fileaccess'
+
+  lint:
+    desc: 'Run client and server linters'
+    deps: ['lint:client', 'lint:server']
+
+  lint:client:
+    desc: 'Run client linter'
+    deps: ['install:client', 'codegen:client']
+    dir: '{{.CLIENT_DIR}}'
+    cmds:
+      - 'pnpm run lint'
+
+  lint:server:
+    desc: 'Run server linters'
+    deps: ['codegen:server']
+    cmds:
+      - 'mkdir -p {{.ROOT_BUILD_DIR}}'
+      - 'go vet ./...'
+      - 'go tool revive -exclude static/... -config=revive.toml ./... > {{.ROOT_BUILD_DIR}}/revive.golint'
+      - 'go tool gosec -no-fail -fmt=sonarqube -out={{.ROOT_BUILD_DIR}}/gosec.json -stdout ./...'
+
+  clean:
+    desc: 'Remove build artifacts, generated code, and caches'
+    env:
+      GOOS: '{{.TARGETOS}}'
+      GOARCH: '{{.TARGETARCH}}'
+      CGO_ENABLED: '0'
+    cmds:
+      - 'rm -rf {{.ROOT_BUILD_DIR}} .task'
+      - 'find . -type f -name "*.gen.go" -delete'
+      - 'pnpm --dir {{.CLIENT_DIR}} run clean'
+      - 'go clean -i ./...'
+
+  build:
+    desc: 'Build server binary, static assets, and migrations'
+    deps: ['build:server', 'build:migrations', 'build:static']
+
+  build:client:
+    desc: 'Build client static assets'
+    deps: ['install:client', 'codegen:client']
+    dir: '{{.CLIENT_DIR}}'
+    sources:
+      - '*'
+      - 'public/**/*'
+      - 'src/**/*'
+      - exclude: 'node_modules/**'
+      - exclude: 'dist/**'
+      - exclude: 'coverage/**'
+      - exclude: 'src/**/*.gen.*'
+    generates:
+      - 'dist/**/*'
+    cmds:
+      - 'pnpm run build'
+
+  build:static:
+    internal: true
+    deps: ['build:client']
+    sources:
+      - '{{.CLIENT_BUILD_DIR}}/**/*'
+    generates:
+      - '{{.BUILD_DIR}}/static/**/*'
+    cmds:
+      - 'rm -rf {{.BUILD_DIR}}/static'
+      - 'mkdir -p {{.BUILD_DIR}}/static'
+      - 'cp -R {{.CLIENT_BUILD_DIR}}/* {{.BUILD_DIR}}/static'
+
+  build:migrations:
+    internal: true
+    sources:
+      - 'db/migrations/**/*.*'
+    generates:
+      - '{{.BUILD_DIR}}/db/migrations/**/*.*'
+    cmds:
+      - 'rm -rf {{.BUILD_DIR}}/db/migrations'
+      - 'mkdir -p {{.BUILD_DIR}}/db/migrations'
+      - 'cp -R db/migrations/* {{.BUILD_DIR}}/db/migrations'
+
+  build:server:
+    desc: 'Compile the Go server binary'
+    deps: ['codegen:server']
+    env:
+      GOOS: '{{.TARGETOS}}'
+      GOARCH: '{{.TARGETARCH}}'
+      CGO_ENABLED: '0'
+    sources:
+      - 'go.mod'
+      - 'go.sum'
+      - '**/*.go'
+      - exclude: '{{.CLIENT_DIR}}/**'
+      - exclude: '{{.ROOT_BUILD_DIR}}/**'
+      - exclude: '.task/**'
+    generates:
+      - '{{.BUILD_DIR}}/gomp'
+    cmds:
+      - |
+        go build -o {{.BUILD_DIR}}/gomp -ldflags '-X "{{.GO_MODULE_NAME}}/metadata.BuildVersion={{.BUILD_VERSION}}" -X "{{.GO_MODULE_NAME}}/metadata.Copyright={{.COPYRIGHT}}"'
+
+  run:
+    desc: 'Build client and run the server locally'
+    deps: ['codegen:server', 'build:client']
+    env:
+      LOG_LEVEL: '{{.LOG_LEVEL | default "debug"}}'
+      PORT: '{{.PORT | default "5678"}}'
+      BASE_ASSETS_PATH: '{{.CLIENT_BUILD_DIR}}'
+    cmds:
+      - 'go run . {{.CLI_ARGS | default "serve"}}'
+
+  test:
+    desc: 'Run server and client tests with coverage'
+    deps: ['test:server', 'test:client']
+
+  test:server:
+    desc: 'Run Go tests with coverage'
+    deps: ['codegen:server']
+    vars:
+      COVER_DIR: '{{.ROOT_BUILD_DIR}}/coverage/server'
+    cmds:
+      - 'rm -rf {{.COVER_DIR}}'
+      - 'mkdir -p {{.COVER_DIR}}'
+      - 'go test -coverprofile={{.COVER_DIR}}/coverage.out -coverpkg=./... -json > {{.COVER_DIR}}/results.json ./...'
+      - |
+        sed -i '/^.\+\.gen\.go.\+$/d' {{.COVER_DIR}}/coverage.out
+      - 'go tool cover -html={{.COVER_DIR}}/coverage.out -o {{.COVER_DIR}}/coverage.html'
+
+  test:client:
+    desc: 'Run client tests with coverage'
+    deps: ['install:client', 'codegen:client']
+    vars:
+      COVER_DIR: '{{.ROOT_BUILD_DIR}}/coverage/client'
+    cmds:
+      - 'rm -rf {{.COVER_DIR}}'
+      - 'mkdir -p {{.COVER_DIR}}'
+      - 'pnpm --dir {{.CLIENT_DIR}} run cover'
+      - 'if [ -d {{.CLIENT_DIR}}/coverage ]; then cp -r {{.CLIENT_DIR}}/coverage/* {{.COVER_DIR}}; fi'
+      - |
+        if [ -f {{.COVER_DIR}}/lcov.info ]; then sed -i 's|^SF:\(.*\)|SF:{{.CLIENT_DIR}}/\1|' {{.COVER_DIR}}/lcov.info; fi
+
+  archive:
+    desc: 'Create release archive tarball'
+    deps: ['build']
+    vars:
+      ARCHIVE_FILE: '{{.ROOT_BUILD_DIR}}/gomp-{{.TARGETOS}}-{{.TARGETARCH}}{{.ARCHIVE_SUFFIX}}.tar.gz'
+    sources:
+      - '{{.BUILD_DIR}}/**/*'
+    generates:
+      - '{{.ARCHIVE_FILE}}'
+    cmds:
+      - 'tar -C {{.BUILD_DIR}} -zcf {{.ARCHIVE_FILE}} .'
+
+  docker:
+    desc: 'Build container image from pre-built archive(s)'
+    # This task does not directly require any other tasks, and assumes that the
+    # required archives are already present, so that it can be used in an
+    # optimized way in the GitHub Actions workflow.
+    cmds:
+      - 'docker buildx build --build-arg ARCHIVE_SUFFIX={{.ARCHIVE_SUFFIX}} {{.DOCKER_ARGS}} .'

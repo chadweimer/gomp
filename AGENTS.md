@@ -25,7 +25,7 @@ This repository relies on a Dev Container for all development toolchains (Go, No
 - **Backend**: Go service located at repository root (`github.com/chadweimer/gomp`).
 - **Frontend**: Located in `static/` (Lit, TypeScript, Ionic components, Vite). Uses `pnpm` as the package manager.
 - **Contract-First API**: All API models and routes originate in `openapi.yaml` and `models.yaml`.
-- **Generated Code**: Never directly modify `*.gen.*` files (`*.gen.go`, `*.gen.ts`). They are gitignored and generated dynamically during builds or via `make codegen`. Do not commit them.
+- **Generated Code**: Never directly modify `*.gen.*` files (`*.gen.go`, `*.gen.ts`). They are gitignored and generated dynamically during builds or via `task codegen`. Do not commit them.
 - **Database Abstraction**: Supports both **PostgreSQL** and **SQLite** via `db.Driver`. Symmetrical migrations and dialect handling are required.
 
 ## Core Conventions
@@ -38,18 +38,18 @@ This repository relies on a Dev Container for all development toolchains (Go, No
 
 ## Common Commands (Run via Dev Container)
 
-- `make codegen` – Regenerates API routes, models, mocks, and frontend schema helpers.
-- `make lint` – Runs Go linter checks (`go vet`, `revive`, `gosec`) and frontend ESLint (`pnpm --dir static run lint`).
-- `make test` – Runs Go tests (`go test`) and frontend tests (`vitest`).
-- `make build` – Compiles static assets and the Go binary into `build/`.
+- `task codegen` – Regenerates API routes, models, mocks, and frontend schema helpers.
+- `task lint` – Runs Go linter checks (`go vet`, `revive`, `gosec`) and frontend ESLint (`pnpm --dir static run lint`).
+- `task test` – Runs Go tests (`go test`) and frontend tests (`vitest`).
+- `task build` – Compiles static assets and the Go binary into `build/`.
 
 ## CI & Pre-Flight Verification
 
 GitHub Actions CI enforces that all linting, tests, and builds succeed. Before concluding changes, verify:
 
-1. `make lint`
-2. `make test`
-3. `make build`
+1. `task lint`
+2. `task test`
+3. `task build`
 
 ## Repository Skills
 

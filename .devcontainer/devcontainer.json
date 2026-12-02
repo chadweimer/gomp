@@ -27,6 +27,7 @@
         "runem.lit-plugin",
         "SonarSource.sonarlint-vscode",
         "tamasfe.even-better-toml",
+        "task.vscode-task",
         "vitest.explorer"
       ]
     }
@@ -47,6 +48,7 @@
     "ghcr.io/devcontainers/features/node:2": {
       "pnpmVersion": "latest"
     },
+    "ghcr.io/devcontainers-extra/features/go-task:1": {},
     // Needed for SonarQube extension
     "ghcr.io/devcontainers/features/java:1": {}
   },
