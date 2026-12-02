@@ -3,9 +3,9 @@
   "tasks": [
     {
       "label": "Build",
-      "type": "shell",
-      "command": "make",
-      "args": [],
+      "detail": "Build server binary, static assets, and migrations",
+      "type": "taskfile",
+      "task": "build",
       "problemMatcher": [
         "$go",
         "$tsc"
@@ -17,8 +17,9 @@
     },
     {
       "label": "Clean",
-      "type": "shell",
-      "command": "make clean",
+      "detail": "Remove build artifacts, generated code, and caches",
+      "type": "taskfile",
+      "task": "clean",
       "problemMatcher": [],
       "group": "build"
     }

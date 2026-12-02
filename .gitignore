@@ -9,6 +9,7 @@ _obj
 _test
 node_modules/
 .pnpm-store/
+.task/
 build/
 /vendor/
 .glide/

@@ -19,6 +19,7 @@
     "runem.lit-plugin",
     "SonarSource.sonarlint-vscode",
     "tamasfe.even-better-toml",
+    "task.vscode-task",
     "vitest.explorer"
   ]
 }

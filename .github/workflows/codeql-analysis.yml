@@ -27,7 +27,9 @@ jobs:
         uses: github/codeql-action/init@v4
         with:
           languages: ${{ matrix.language }}
-      - run: make build/linux/amd64/gomp
+      - uses: go-task/setup-task@v2
+        if: ${{ matrix.language == 'go' }}
+      - run: task build:server
         if: ${{ matrix.language == 'go' }}
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v4
