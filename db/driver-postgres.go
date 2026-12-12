@@ -9,17 +9,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/chadweimer/gomp/db/migrations"
 	"github.com/chadweimer/gomp/models"
-	"github.com/golang-migrate/migrate/v4"
-	"github.com/golang-migrate/migrate/v4/database/postgres"
 	"github.com/jmoiron/sqlx"
 	"github.com/samber/lo"
 
 	// postgres database driver
 	_ "github.com/lib/pq"
-
-	// File source for db migration
-	_ "github.com/golang-migrate/migrate/v4/source/file"
 )
 
 // PostgresDriverName is the name to use for this driver
@@ -174,63 +170,58 @@ func openPostgres(connectionURL url.URL) (Driver, error) {
 	// This is meant to mitigate connection drops
 	db.SetConnMaxLifetime(time.Minute * 15)
 
-	drv := newSQLDriver(db, postgresDriverAdapter{}, postgres.DefaultMigrationsTable)
+	drv := newSQLDriver(db, postgresDriverAdapter{}, migrations.DefaultMigrationsTable)
 	return &postgresDriver{drv}, nil
 }
 
-func (drv *postgresDriver) MigrateUp() error {
-	return migratePostgresDatabase(drv.Db, func(m *migrate.Migrate) error {
-		return m.Up()
+func (drv *postgresDriver) MigrateUp(ctx context.Context, deps migrations.Deps) error {
+	return migratePostgresDatabase(ctx, drv.Db, func(r *migrations.Runner) error {
+		return r.Up(ctx, deps)
 	})
 }
 
-func (drv *postgresDriver) MigrateDown() error {
-	return migratePostgresDatabase(drv.Db, func(m *migrate.Migrate) error {
-		return m.Down()
+func (drv *postgresDriver) MigrateDown(ctx context.Context, deps migrations.Deps) error {
+	return migratePostgresDatabase(ctx, drv.Db, func(r *migrations.Runner) error {
+		return r.Down(ctx, deps)
 	})
 }
 
-func (drv *postgresDriver) MigrateSteps(steps int) error {
-	return migratePostgresDatabase(drv.Db, func(m *migrate.Migrate) error {
-		return m.Steps(steps)
+func (drv *postgresDriver) MigrateSteps(ctx context.Context, steps int, deps migrations.Deps) error {
+	return migratePostgresDatabase(ctx, drv.Db, func(r *migrations.Runner) error {
+		return r.Steps(ctx, steps, deps)
 	})
 }
 
-func migratePostgresDatabase(db *sqlx.DB, op func(m *migrate.Migrate) error) error {
+func migratePostgresDatabase(ctx context.Context, db *sqlx.DB, op func(*migrations.Runner) error) error {
 	// Lock the database while we're migrating so that multiple instances
 	// don't attempt to migrate simultaneously. This requires the same connection
 	// to be used for both locking and unlocking.
-	conn, err := db.Conn(context.Background())
+	conn, err := db.Conn(ctx)
 	if err != nil {
 		return err
 	}
 	defer conn.Close()
 	// This should block until the lock has been acquired
-	if err := lockPostgres(conn); err != nil {
+	if err := lockPostgres(ctx, conn); err != nil {
 		return err
 	}
 	defer func() {
-		if unlockErr := unlockPostgres(conn); unlockErr != nil {
-			panic(fmt.Errorf("Failed to unlock database: %w", unlockErr))
+		if unlockErr := unlockPostgres(context.WithoutCancel(ctx), conn); unlockErr != nil {
+			panic(fmt.Errorf("failed to unlock database: %w", unlockErr))
 		}
 	}()
 
-	driver, err := postgres.WithInstance(db.DB, &postgres.Config{})
-	if err != nil {
-		return err
-	}
-
-	return migrateDatabase(driver, PostgresDriverName, op)
+	return runMigrations(db, PostgresDriverName, op)
 }
 
-func lockPostgres(conn *sql.Conn) error {
+func lockPostgres(ctx context.Context, conn *sql.Conn) error {
 	stmt := "SELECT pg_advisory_lock(1)"
-	_, err := conn.ExecContext(context.Background(), stmt)
+	_, err := conn.ExecContext(ctx, stmt)
 	return err
 }
 
-func unlockPostgres(conn *sql.Conn) error {
+func unlockPostgres(ctx context.Context, conn *sql.Conn) error {
 	stmt := "SELECT pg_advisory_unlock(1)"
-	_, err := conn.ExecContext(context.Background(), stmt)
+	_, err := conn.ExecContext(ctx, stmt)
 	return err
 }

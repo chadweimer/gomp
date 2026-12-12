@@ -3,6 +3,7 @@ package cmds
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -10,8 +11,9 @@ import (
 
 	"github.com/chadweimer/gomp/config"
 	"github.com/chadweimer/gomp/db"
+	"github.com/chadweimer/gomp/db/migrations"
+	"github.com/chadweimer/gomp/fileaccess"
 	"github.com/chadweimer/gomp/models"
-	"github.com/golang-migrate/migrate/v4"
 	"github.com/urfave/cli/v3"
 )
 
@@ -81,12 +83,12 @@ func databaseCmd(cfg config.Config) *cli.Command {
 					{
 						Name:   "up",
 						Usage:  "Migrate the database up by applying all pending migrations",
-						Action: withDatabase(cfg, migrateDatabaseUp),
+						Action: withMigrationDeps(cfg, migrateDatabaseUp),
 					},
 					{
 						Name:   "down",
 						Usage:  "Migrate the database down by applying all pending migrations",
-						Action: withDatabase(cfg, migrateDatabaseDown),
+						Action: withMigrationDeps(cfg, migrateDatabaseDown),
 					},
 					{
 						Name:  "steps",
@@ -98,7 +100,7 @@ func databaseCmd(cfg config.Config) *cli.Command {
 								Value: 1,
 							},
 						},
-						Action: withDatabase(cfg, migrateDatabaseSteps),
+						Action: withMigrationDeps(cfg, migrateDatabaseSteps),
 					},
 				},
 			},
@@ -116,6 +118,17 @@ func withDatabase(cfg config.Config, op func(_ context.Context, _ *cli.Command, 
 
 		return op(ctx, cmd, dbDriver)
 	}
+}
+
+func withMigrationDeps(cfg config.Config, op func(_ context.Context, _ *cli.Command, dbDriver db.Driver, deps migrations.Deps) error) func(_ context.Context, _ *cli.Command) error {
+	return withDatabase(cfg, func(ctx context.Context, cmd *cli.Command, dbDriver db.Driver) error {
+		fsDriver, err := fileaccess.CreateDriver(cfg.FileAccess.Files)
+		if err != nil {
+			return fmt.Errorf("establishing file access driver: %w", err)
+		}
+
+		return op(ctx, cmd, dbDriver, migrations.Deps{Files: fsDriver})
+	})
 }
 
 func exportDatabase(ctx context.Context, dbDriver db.Driver, creator func(string) (io.WriteCloser, error), output, indent string) error {
@@ -167,15 +180,15 @@ func importDatabase(ctx context.Context, dbDriver db.Driver, opener func(string)
 	return nil
 }
 
-func migrateDatabaseUp(_ context.Context, _ *cli.Command, dbDriver db.Driver) error {
+func migrateDatabaseUp(ctx context.Context, _ *cli.Command, dbDriver db.Driver, deps migrations.Deps) error {
 	slog.Info("Migrating database up")
 
-	err := dbDriver.MigrateUp()
-	switch err {
-	case nil:
+	err := dbDriver.MigrateUp(ctx, deps)
+	switch {
+	case err == nil:
 		slog.Info("Database migrated up successfully")
 		return nil
-	case migrate.ErrNoChange:
+	case errors.Is(err, db.ErrNoChange):
 		slog.Info("No changes to migrate up")
 		return nil
 	default:
@@ -183,15 +196,15 @@ func migrateDatabaseUp(_ context.Context, _ *cli.Command, dbDriver db.Driver) er
 	}
 }
 
-func migrateDatabaseDown(_ context.Context, _ *cli.Command, dbDriver db.Driver) error {
+func migrateDatabaseDown(ctx context.Context, _ *cli.Command, dbDriver db.Driver, deps migrations.Deps) error {
 	slog.Info("Migrating database down")
 
-	err := dbDriver.MigrateDown()
-	switch err {
-	case nil:
+	err := dbDriver.MigrateDown(ctx, deps)
+	switch {
+	case err == nil:
 		slog.Info("Database migrated down successfully")
 		return nil
-	case migrate.ErrNoChange:
+	case errors.Is(err, db.ErrNoChange):
 		slog.Info("No changes to migrate down")
 		return nil
 	default:
@@ -199,16 +212,16 @@ func migrateDatabaseDown(_ context.Context, _ *cli.Command, dbDriver db.Driver) 
 	}
 }
 
-func migrateDatabaseSteps(_ context.Context, cmd *cli.Command, dbDriver db.Driver) error {
+func migrateDatabaseSteps(ctx context.Context, cmd *cli.Command, dbDriver db.Driver, deps migrations.Deps) error {
 	steps := cmd.Int("steps")
 	slog.Info("Migrating database by steps", "steps", steps)
 
-	err := dbDriver.MigrateSteps(steps)
-	switch err {
-	case nil:
+	err := dbDriver.MigrateSteps(ctx, steps, deps)
+	switch {
+	case err == nil:
 		slog.Info("Database migrated successfully")
 		return nil
-	case migrate.ErrNoChange:
+	case errors.Is(err, db.ErrNoChange):
 		slog.Info("No changes to migrate")
 		return nil
 	default:

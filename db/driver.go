@@ -9,11 +9,10 @@ import (
 	"io"
 	"log/slog"
 	"net/url"
-	"path/filepath"
 
+	"github.com/chadweimer/gomp/db/migrations"
 	"github.com/chadweimer/gomp/models"
-	"github.com/golang-migrate/migrate/v4"
-	"github.com/golang-migrate/migrate/v4/database"
+	"github.com/jmoiron/sqlx"
 )
 
 // ---- Begin Standard Errors ----
@@ -28,15 +27,21 @@ var ErrAuthenticationFailed = errors.New("username or password invalid")
 // ErrMissingID represents the error when no id is provided on an operation that requires it
 var ErrMissingID = errors.New("id is required")
 
+// ErrNoChange represents the error when no database migrations need to be applied
+var ErrNoChange = migrations.ErrNoChange
+
+// ErrDirty represents the error when the database is in a dirty migration state
+var ErrDirty = migrations.ErrDirty
+
 // ---- End Standard Errors ----
 
 // Driver represents the interface of a backing data store
 type Driver interface {
 	io.Closer
 
-	MigrateUp() error
-	MigrateDown() error
-	MigrateSteps(steps int) error
+	MigrateUp(ctx context.Context, deps migrations.Deps) error
+	MigrateDown(ctx context.Context, deps migrations.Deps) error
+	MigrateSteps(ctx context.Context, steps int, deps migrations.Deps) error
 
 	AppConfiguration() AppConfigurationDriver
 	Backups() BackupDriver
@@ -87,20 +92,13 @@ func getDbDriverFromURL(connectionURL url.URL) (string, error) {
 	}
 }
 
-func migrateDatabase(driver database.Driver, driverName string, op func(*migrate.Migrate) error) error {
-	migrationPath := url.URL{
-		Scheme: "file",
-		Path:   filepath.Join("db", "migrations", driverName),
-	}
-	m, err := migrate.NewWithDatabaseInstance(
-		migrationPath.String(),
-		driverName,
-		driver)
+func runMigrations(db *sqlx.DB, driverName string, op func(*migrations.Runner) error) error {
+	runner, err := migrations.NewRunner(db, driverName)
 	if err != nil {
 		return err
 	}
 
-	return op(m)
+	return op(runner)
 }
 
 // AppConfigurationDriver provides functionality to edit and retrieve application configuration.

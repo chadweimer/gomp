@@ -1,5 +1,3 @@
-BEGIN;
-
 ALTER TABLE recipe
 DROP COLUMN main_image_name;
 
@@ -17,5 +15,3 @@ CREATE INDEX recipe_image_recipe_id_idx ON recipe_image(recipe_id);
 
 ALTER TABLE recipe
 ADD COLUMN image_id INTEGER REFERENCES recipe_image(id) ON DELETE SET NULL;
-
-COMMIT;

@@ -9,17 +9,13 @@ import (
 	"time"
 
 	"github.com/chadweimer/fts5query"
+	"github.com/chadweimer/gomp/db/migrations"
 	"github.com/chadweimer/gomp/models"
-	"github.com/golang-migrate/migrate/v4"
-	"github.com/golang-migrate/migrate/v4/database/sqlite"
 	"github.com/jmoiron/sqlx"
 	"github.com/samber/lo"
 
 	// sqlite database driver
 	_ "modernc.org/sqlite"
-
-	// File source for db migration
-	_ "github.com/golang-migrate/migrate/v4/source/file"
 )
 
 // SQLiteDriverName is the name to use for this driver
@@ -107,35 +103,24 @@ func openSQLite(connectionURL url.URL) (Driver, error) {
 	// This is meant to mitigate connection drops
 	db.SetConnMaxLifetime(time.Minute * 15)
 
-	drv := newSQLDriver(db, sqliteDriverAdapter{}, sqlite.DefaultMigrationsTable)
+	drv := newSQLDriver(db, sqliteDriverAdapter{}, migrations.DefaultMigrationsTable)
 	return &sqliteDriver{drv}, nil
 }
 
-func (drv *sqliteDriver) MigrateUp() error {
-	return migrateSqliteDatabase(drv.Db, func(m *migrate.Migrate) error {
-		return m.Up()
+func (drv *sqliteDriver) MigrateUp(ctx context.Context, deps migrations.Deps) error {
+	return runMigrations(drv.Db, SQLiteDriverName, func(r *migrations.Runner) error {
+		return r.Up(ctx, deps)
 	})
 }
 
-func (drv *sqliteDriver) MigrateDown() error {
-	return migrateSqliteDatabase(drv.Db, func(m *migrate.Migrate) error {
-		return m.Down()
+func (drv *sqliteDriver) MigrateDown(ctx context.Context, deps migrations.Deps) error {
+	return runMigrations(drv.Db, SQLiteDriverName, func(r *migrations.Runner) error {
+		return r.Down(ctx, deps)
 	})
 }
 
-func (drv *sqliteDriver) MigrateSteps(steps int) error {
-	return migrateSqliteDatabase(drv.Db, func(m *migrate.Migrate) error {
-		return m.Steps(steps)
+func (drv *sqliteDriver) MigrateSteps(ctx context.Context, steps int, deps migrations.Deps) error {
+	return runMigrations(drv.Db, SQLiteDriverName, func(r *migrations.Runner) error {
+		return r.Steps(ctx, steps, deps)
 	})
-}
-
-func migrateSqliteDatabase(db *sqlx.DB, op func(m *migrate.Migrate) error) error {
-	driver, err := sqlite.WithInstance(db.DB, &sqlite.Config{
-		NoTxWrap: true,
-	})
-	if err != nil {
-		return err
-	}
-
-	return migrateDatabase(driver, SQLiteDriverName, op)
 }

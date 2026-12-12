@@ -1,5 +1,3 @@
-BEGIN;
-
 ALTER TABLE recipe
 DROP COLUMN main_image_name;
 
@@ -22,5 +20,3 @@ END;
 
 ALTER TABLE recipe
 ADD COLUMN image_id INTEGER REFERENCES recipe_image(id) ON DELETE SET NULL;
-
-COMMIT;

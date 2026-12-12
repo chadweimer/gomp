@@ -1,5 +1,3 @@
-BEGIN;
-
 CREATE VIRTUAL TABLE recipe_fts USING fts5(
     name,
     ingredients,
@@ -29,5 +27,3 @@ CREATE TRIGGER recipe_fts_au AFTER UPDATE OF name, ingredients, directions, stor
 END;
 
 INSERT INTO recipe_fts(recipe_fts) VALUES('rebuild');
-
-COMMIT;

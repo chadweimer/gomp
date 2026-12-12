@@ -1,5 +1,3 @@
-BEGIN;
-
 CREATE OR REPLACE FUNCTION websearch_to_wildcard_tsquery(config regconfig, querytext text)
 RETURNS tsquery AS $$
     DECLARE
@@ -17,5 +15,3 @@ RETURNS tsquery AS $$
         RETURN to_tsquery(config, new_querytext);
     END;
 $$ LANGUAGE plpgsql;
-
-COMMIT;

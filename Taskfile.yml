@@ -168,8 +168,8 @@ tasks:
       - 'go clean -i ./...'
 
   build:
-    desc: 'Build server binary, static assets, and migrations'
-    deps: ['build:server', 'build:migrations', 'build:static']
+    desc: 'Build server binary and static assets'
+    deps: ['build:server', 'build:static']
 
   build:client:
     desc: 'Build client static assets'
@@ -200,17 +200,6 @@ tasks:
       - 'mkdir -p {{.BUILD_DIR}}/static'
       - 'cp -R {{.CLIENT_BUILD_DIR}}/* {{.BUILD_DIR}}/static'
 
-  build:migrations:
-    internal: true
-    sources:
-      - 'db/migrations/**/*.*'
-    generates:
-      - '{{.BUILD_DIR}}/db/migrations/**/*.*'
-    cmds:
-      - 'rm -rf {{.BUILD_DIR}}/db/migrations'
-      - 'mkdir -p {{.BUILD_DIR}}/db/migrations'
-      - 'cp -R db/migrations/* {{.BUILD_DIR}}/db/migrations'
-
   build:server:
     desc: 'Compile the Go server binary'
     deps: ['codegen:server']
@@ -222,6 +211,7 @@ tasks:
       - 'go.mod'
       - 'go.sum'
       - '**/*.go'
+      - 'db/migrations/**/*.sql'
       - exclude: '{{.CLIENT_DIR}}/**'
       - exclude: '{{.ROOT_BUILD_DIR}}/**'
       - exclude: '.task/**'

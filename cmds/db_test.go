@@ -8,9 +8,10 @@ import (
 	"testing"
 
 	"github.com/chadweimer/gomp/config"
+	"github.com/chadweimer/gomp/db"
+	"github.com/chadweimer/gomp/db/migrations"
 	dbmock "github.com/chadweimer/gomp/mocks/db"
 	"github.com/chadweimer/gomp/models"
-	"github.com/golang-migrate/migrate/v4"
 	"github.com/urfave/cli/v3"
 	"go.uber.org/mock/gomock"
 )
@@ -219,7 +220,7 @@ func Test_migrateDatabaseUp(t *testing.T) {
 		},
 		{
 			name:        "no change",
-			err:         migrate.ErrNoChange,
+			err:         db.ErrNoChange,
 			expectedErr: nil,
 		},
 	}
@@ -229,10 +230,11 @@ func Test_migrateDatabaseUp(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			defer ctrl.Finish()
 			dbDriver := dbmock.NewMockDriver(ctrl)
-			dbDriver.EXPECT().MigrateUp().Return(test.err)
+			deps := migrations.Deps{}
+			dbDriver.EXPECT().MigrateUp(gomock.Any(), deps).Return(test.err)
 
 			// Act
-			gotErr := migrateDatabaseUp(t.Context(), nil, dbDriver)
+			gotErr := migrateDatabaseUp(t.Context(), nil, dbDriver, deps)
 
 			// Assert
 			if !errors.Is(gotErr, test.expectedErr) {
@@ -260,7 +262,7 @@ func Test_migrateDatabaseDown(t *testing.T) {
 		},
 		{
 			name:        "no change",
-			err:         migrate.ErrNoChange,
+			err:         db.ErrNoChange,
 			expectedErr: nil,
 		},
 	}
@@ -270,10 +272,11 @@ func Test_migrateDatabaseDown(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			defer ctrl.Finish()
 			dbDriver := dbmock.NewMockDriver(ctrl)
-			dbDriver.EXPECT().MigrateDown().Return(test.err)
+			deps := migrations.Deps{}
+			dbDriver.EXPECT().MigrateDown(gomock.Any(), deps).Return(test.err)
 
 			// Act
-			gotErr := migrateDatabaseDown(t.Context(), nil, dbDriver)
+			gotErr := migrateDatabaseDown(t.Context(), nil, dbDriver, deps)
 
 			// Assert
 			if !errors.Is(gotErr, test.expectedErr) {
@@ -305,7 +308,7 @@ func Test_migrateDatabaseSteps(t *testing.T) {
 		{
 			name:        "no change",
 			steps:       3,
-			err:         migrate.ErrNoChange,
+			err:         db.ErrNoChange,
 			expectedErr: nil,
 		},
 	}
@@ -315,7 +318,8 @@ func Test_migrateDatabaseSteps(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			defer ctrl.Finish()
 			dbDriver := dbmock.NewMockDriver(ctrl)
-			dbDriver.EXPECT().MigrateSteps(test.steps).Return(test.err)
+			deps := migrations.Deps{}
+			dbDriver.EXPECT().MigrateSteps(gomock.Any(), test.steps, deps).Return(test.err)
 			cmd := &cli.Command{
 				Flags: []cli.Flag{
 					&cli.IntFlag{
@@ -326,7 +330,7 @@ func Test_migrateDatabaseSteps(t *testing.T) {
 			}
 
 			// Act
-			gotErr := migrateDatabaseSteps(t.Context(), cmd, dbDriver)
+			gotErr := migrateDatabaseSteps(t.Context(), cmd, dbDriver, deps)
 
 			// Assert
 			if !errors.Is(gotErr, test.expectedErr) {

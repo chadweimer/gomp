@@ -379,9 +379,9 @@ func Test_lockPostgres(t *testing.T) {
 
 			// Act
 			if test.lock {
-				err = lockPostgres(conn)
+				err = lockPostgres(t.Context(), conn)
 			} else {
-				err = unlockPostgres(conn)
+				err = unlockPostgres(t.Context(), conn)
 			}
 
 			// Assert
