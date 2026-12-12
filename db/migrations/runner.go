@@ -375,7 +375,7 @@ func loadMigration(entry fs.DirEntry, driverName string, fsys fs.FS, byVersion m
 	}
 
 	parsedVersion, parseErr := strconv.ParseUint(matches[1], 10, 64)
-	if parseErr != nil || parsedVersion == 0 {
+	if parseErr != nil || parsedVersion == 0 || parsedVersion > math.MaxUint {
 		return fmt.Errorf("invalid migration version in filename %q", fileName)
 	}
 	version := uint(parsedVersion)
