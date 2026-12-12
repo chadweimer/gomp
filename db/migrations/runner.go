@@ -68,58 +68,12 @@ func createRunner(db *sqlx.DB, driverName string, fsys fs.FS, hooks map[hookKey]
 
 // Up applies all pending migrations from the current version to the latest version.
 func (r *Runner) Up(ctx context.Context, deps Deps) error {
-	if err := r.ensureSchemaMigrationsTable(ctx); err != nil {
-		return err
-	}
-
-	current, err := r.currentVersion(ctx)
-	if err != nil {
-		return err
-	}
-
-	maxVersion := r.maxVersion()
-	if current > maxVersion {
-		return fmt.Errorf("database version %d is newer than latest known migration %d", current, maxVersion)
-	}
-	if current == maxVersion {
-		return ErrNoChange
-	}
-
-	for v := current + 1; v <= maxVersion; v++ {
-		if err := r.runStep(ctx, r.migrations[v-1], DirectionUp, v, deps); err != nil {
-			return err
-		}
-	}
-
-	return nil
+	return r.Steps(ctx, math.MaxInt, deps)
 }
 
 // Down rolls back all applied migrations down to version 0.
 func (r *Runner) Down(ctx context.Context, deps Deps) error {
-	if err := r.ensureSchemaMigrationsTable(ctx); err != nil {
-		return err
-	}
-
-	current, err := r.currentVersion(ctx)
-	if err != nil {
-		return err
-	}
-
-	maxVersion := r.maxVersion()
-	if current > maxVersion {
-		return fmt.Errorf("database version %d is newer than latest known migration %d", current, maxVersion)
-	}
-	if current == 0 {
-		return ErrNoChange
-	}
-
-	for v := current; v >= 1; v-- {
-		if err := r.runStep(ctx, r.migrations[v-1], DirectionDown, v-1, deps); err != nil {
-			return err
-		}
-	}
-
-	return nil
+	return r.Steps(ctx, -math.MaxInt, deps)
 }
 
 // Steps migrates up (positive steps) or down (negative steps) by up to the requested number of migrations.
@@ -153,19 +107,18 @@ func (r *Runner) Steps(ctx context.Context, steps int, deps Deps) error {
 			}
 			applied++
 		}
-		return nil
-	}
-
-	if current == 0 {
-		return ErrNoChange
-	}
-	reverted := 0
-	toRevert := -steps
-	for v := current; v >= 1 && reverted < toRevert; v-- {
-		if err := r.runStep(ctx, r.migrations[v-1], DirectionDown, v-1, deps); err != nil {
-			return err
+	} else {
+		if current == 0 {
+			return ErrNoChange
 		}
-		reverted++
+		reverted := 0
+		toRevert := -steps
+		for v := current; v >= 1 && reverted < toRevert; v-- {
+			if err := r.runStep(ctx, r.migrations[v-1], DirectionDown, v-1, deps); err != nil {
+				return err
+			}
+			reverted++
+		}
 	}
 	return nil
 }
