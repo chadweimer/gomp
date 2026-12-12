@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"path/filepath"
 	"slices"
-	"strconv"
 
 	"github.com/chadweimer/gomp/fileaccess"
 )
@@ -63,7 +62,8 @@ func insertRecipeImages(ctx context.Context, recipe recipeMainImageRow, mc Migra
 	insertStmt := mc.Tx.Rebind("INSERT INTO recipe_image (recipe_id, name, url, thumbnail_url) VALUES (?, ?, ?, ?) RETURNING id")
 	updateMainStmt := mc.Tx.Rebind("UPDATE recipe SET image_id = ? WHERE id = ?")
 
-	imagesDir := filepath.Join(fileaccess.UploadDirectoryName, "recipes", strconv.FormatInt(recipe.ID, 10), "images")
+	imagesDir := fileaccess.GetDirPathForImage(recipe.ID)
+	thumbsDir := fileaccess.GetDirPathForThumbnail(recipe.ID)
 	entries, err := mc.Files.List(imagesDir)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
@@ -81,8 +81,8 @@ func insertRecipeImages(ctx context.Context, recipe recipeMainImageRow, mc Migra
 	slices.Sort(imageNames)
 
 	for _, imageName := range imageNames {
-		imgURL := fmt.Sprintf("/%s/recipes/%d/images/%s", fileaccess.UploadDirectoryName, recipe.ID, imageName)
-		thumbURL := fmt.Sprintf("/%s/recipes/%d/thumbs/%s", fileaccess.UploadDirectoryName, recipe.ID, imageName)
+		imgURL := filepath.ToSlash(filepath.Join("/", imagesDir, imageName))
+		thumbURL := filepath.ToSlash(filepath.Join("/", thumbsDir, imageName))
 
 		var imageID int64
 		if err := mc.Tx.GetContext(ctx, &imageID, insertStmt, recipe.ID, imageName, imgURL, thumbURL); err != nil {
