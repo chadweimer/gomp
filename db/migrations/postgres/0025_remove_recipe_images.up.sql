@@ -1,5 +1,3 @@
-BEGIN;
-
 ALTER TABLE recipe
 ADD COLUMN main_image_name TEXT NOT NULL DEFAULT '';
 
@@ -12,5 +10,3 @@ ALTER TABLE recipe
 DROP COLUMN image_id;
 
 DROP TABLE IF EXISTS recipe_image;
-
-COMMIT;

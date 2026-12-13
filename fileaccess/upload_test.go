@@ -499,7 +499,7 @@ func Test_List(t *testing.T) {
 			defer ctrl.Finish()
 
 			drv := fileaccessmock.NewMockDriver(ctrl)
-			dirPath := getDirPathForImage(test.recipeID)
+			dirPath := GetDirPathForImage(test.recipeID)
 
 			if test.listErr != nil {
 				drv.EXPECT().List(dirPath).Return(nil, test.listErr).Times(1)

@@ -1,5 +1,3 @@
-BEGIN;
-
 CREATE TYPE recipe_sort_by AS ENUM ('id', 'name', 'created', 'modified', 'rating', 'random');
 CREATE TYPE recipe_sort_dir AS ENUM ('asc', 'desc');
 CREATE TYPE recipe_field_name AS ENUM ('name', 'ingredients', 'description');
@@ -40,5 +38,3 @@ CREATE TABLE search_filter_tag (
     FOREIGN KEY(search_filter_id) REFERENCES search_filter(id) ON DELETE CASCADE
 );
 CREATE INDEX search_filter_tag_search_filter_id_idx ON search_filter_tag(search_filter_id);
-
-COMMIT;

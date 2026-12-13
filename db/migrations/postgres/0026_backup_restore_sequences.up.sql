@@ -1,5 +1,3 @@
-BEGIN;
-
 CREATE OR REPLACE FUNCTION sync_seq(table_name TEXT, col_name TEXT)
 RETURNS VOID AS $$
   DECLARE
@@ -31,5 +29,3 @@ RETURNS VOID AS $$
     RAISE NOTICE 'Updated sequence % for %."%" to %', seq_name, table_name, col_name, max_val;
   END;
 $$ LANGUAGE plpgsql;
-
-COMMIT;

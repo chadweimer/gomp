@@ -1,5 +1,3 @@
-BEGIN;
-
 -- recipe
 CREATE FUNCTION on_recipe_update() RETURNS TRIGGER AS $$
     BEGIN
@@ -70,5 +68,3 @@ CREATE TRIGGER on_recipe_image_update
     FOR EACH ROW
     WHEN (OLD.* IS DISTINCT FROM NEW.*)
     EXECUTE FUNCTION on_recipe_image_update();
-
-COMMIT;

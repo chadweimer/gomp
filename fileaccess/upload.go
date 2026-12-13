@@ -78,7 +78,7 @@ func (u ImageUploader) Save(recipeID int64, imageName string, data []byte) (resu
 	}
 
 	var imageURL string
-	imgDir := getDirPathForImage(recipeID)
+	imgDir := GetDirPathForImage(recipeID)
 	if format == "jpeg" && u.imgCfg.ImageQuality == models.ImageQualityOriginal {
 		// Save the original as-is
 		imageURL, err = u.saveImage(dataReader, imgDir, imageName)
@@ -91,7 +91,7 @@ func (u ImageUploader) Save(recipeID int64, imageName string, data []byte) (resu
 	}
 
 	// And generate a thumbnail and save it
-	thumbURL, err := u.generateThumbnail(data, format, original, getDirPathForThumbnail(recipeID), imageName)
+	thumbURL, err := u.generateThumbnail(data, format, original, GetDirPathForThumbnail(recipeID), imageName)
 	if err != nil {
 		return nil, err
 	}
@@ -105,11 +105,11 @@ func (u ImageUploader) Save(recipeID int64, imageName string, data []byte) (resu
 
 // Delete removes the specified image files from the upload store.
 func (u ImageUploader) Delete(recipeID int64, imageName string) error {
-	origPath := filepath.Join(getDirPathForImage(recipeID), imageName)
+	origPath := filepath.Join(GetDirPathForImage(recipeID), imageName)
 	if err := u.driver.Delete(origPath); err != nil {
 		return err
 	}
-	thumbPath := filepath.Join(getDirPathForThumbnail(recipeID), imageName)
+	thumbPath := filepath.Join(GetDirPathForThumbnail(recipeID), imageName)
 	return u.driver.Delete(thumbPath)
 }
 
@@ -157,7 +157,7 @@ func (u ImageUploader) ListAll() (map[int64][]string, error) {
 
 // List returns a list of image names for the specified recipe
 func (u ImageUploader) List(recipeID int64) ([]string, error) {
-	dirPath := getDirPathForImage(recipeID)
+	dirPath := GetDirPathForImage(recipeID)
 	entries, err := u.driver.List(dirPath)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
@@ -176,11 +176,11 @@ func (u ImageUploader) List(recipeID int64) ([]string, error) {
 
 // Load reads the image for the given recipe, returning the bytes of the file
 func (u ImageUploader) Load(recipeID int64, imageName string) ([]byte, error) {
-	origPath := filepath.Join(getDirPathForImage(recipeID), imageName)
+	origPath := filepath.Join(GetDirPathForImage(recipeID), imageName)
 	return fs.ReadFile(u.driver, origPath)
 }
 
-func (u ImageUploader) generateThumbnail(raw []byte, format string, original image.Image, saveDir string, imageName string) (string, error) {
+func (u ImageUploader) generateThumbnail(raw []byte, format string, original image.Image, saveDir, imageName string) (string, error) {
 	rotatedImage := rotateImage(raw, format, original)
 	resize, crop := cover(rotatedImage.Bounds(), u.imgCfg.ThumbnailSize)
 	resizedImage := resizeImage(rotatedImage, resize, getScaler(u.imgCfg.ThumbnailQuality))
@@ -195,7 +195,7 @@ func (u ImageUploader) generateThumbnail(raw []byte, format string, original ima
 	return u.saveImage(bytes.NewReader(thumbBuf.Bytes()), saveDir, imageName)
 }
 
-func (u ImageUploader) generateFitted(raw []byte, format string, original image.Image, saveDir string, imageName string) (string, error) {
+func (u ImageUploader) generateFitted(raw []byte, format string, original image.Image, saveDir, imageName string) (string, error) {
 	var fittedImage image.Image
 
 	bounds := original.Bounds()
@@ -217,7 +217,7 @@ func (u ImageUploader) generateFitted(raw []byte, format string, original image.
 	return u.saveImage(bytes.NewReader(fittedBuf.Bytes()), saveDir, imageName)
 }
 
-func (u ImageUploader) saveImage(reader io.ReadSeeker, baseDir string, imageName string) (string, error) {
+func (u ImageUploader) saveImage(reader io.ReadSeeker, baseDir, imageName string) (string, error) {
 	fullPath := filepath.Join(baseDir, imageName)
 	url := filepath.ToSlash(filepath.Join("/", fullPath))
 	err := u.driver.Save(fullPath, reader)
@@ -235,11 +235,13 @@ func getDirPathForRecipe(recipeID int64) string {
 	return filepath.Join(getDirPathForRecipes(), strconv.FormatInt(recipeID, 10))
 }
 
-func getDirPathForImage(recipeID int64) string {
+// GetDirPathForImage returns the directory path for storing images of a specific recipe.
+func GetDirPathForImage(recipeID int64) string {
 	return filepath.Join(getDirPathForRecipe(recipeID), "images")
 }
 
-func getDirPathForThumbnail(recipeID int64) string {
+// GetDirPathForThumbnail returns the directory path for storing thumbnail images of a specific recipe.
+func GetDirPathForThumbnail(recipeID int64) string {
 	return filepath.Join(getDirPathForRecipe(recipeID), "thumbs")
 }
 

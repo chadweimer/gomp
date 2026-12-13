@@ -1,5 +1,3 @@
-BEGIN;
-
 CREATE TYPE user_level AS ENUM ('admin', 'editor', 'viewer');
 
 ALTER TABLE app_user
@@ -12,5 +10,3 @@ VALUES('admin@example.com', '$2a$08$1C0IMQAwkxLQcYvL/03jpuwOZjyF/6BCXgxHhkoarRoV
 ON CONFLICT(username) DO NOTHING;
 
 UPDATE app_user SET access_level = 'admin' WHERE username = 'admin@example.com';
-
-COMMIT;
