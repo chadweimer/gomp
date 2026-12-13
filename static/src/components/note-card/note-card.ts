@@ -1,7 +1,7 @@
 import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { Note } from '../../helpers/schema.gen';
-import { emit, formatDate, toPresentationHtml } from '../../helpers/utils';
+import { emit, formatDate, markdownToHtml } from '../../helpers/utils';
 import { globalStyles } from '../../global/shared-styles';
 
 import '../html-viewer/html-viewer';
@@ -40,7 +40,7 @@ export class NoteCard extends LitElement {
         : nothing}
         </ion-card-header>
         <ion-card-content>
-          <html-viewer .value=${toPresentationHtml(this, this.note?.text, this.note?.recipeId)}></html-viewer>
+          <html-viewer .value=${markdownToHtml(this, this.note?.text, this.note?.recipeId)}></html-viewer>
         </ion-card-content>
         ${!this.readonly
         ? html`

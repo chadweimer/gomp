@@ -2,7 +2,6 @@ import { LitElement, html, css } from 'lit';
 import { customElement, property, query } from 'lit/decorators.js';
 import { Note } from '../../helpers/schema.gen';
 import { configureModalCanDismiss, getContainingModal } from '../../helpers/modals';
-import { toStorageHtml } from '../../helpers/utils';
 import { globalStyles } from '../../global/shared-styles';
 import { HTMLEditor } from '../html-editor/html-editor';
 
@@ -39,7 +38,7 @@ export class NoteEditor extends LitElement {
       // A blur event is not always guaranteed (e.g., if the user clicked the browser back button)
       this.note = {
         ...this.note,
-        text: toStorageHtml(this, this.textInput?.getCleanHTML()),
+        text: this.textInput?.getCleanMarkdown() ?? '',
       };
 
       return this.note.text !== initialNote.text;

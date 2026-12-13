@@ -12,4 +12,9 @@ func init() {
 	removeImagesHooks := removeRecipeImagesHooks()
 	registerHooks("postgres", 25, removeImagesHooks)
 	registerHooks("sqlite", 9, removeImagesHooks)
+
+	// markdown_content
+	markdownHooks := markdownContentHooks()
+	registerHooks("postgres", 29, markdownHooks)
+	registerHooks("sqlite", 12, markdownHooks)
 }

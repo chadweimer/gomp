@@ -60,12 +60,12 @@ describe('recipe-viewer', () => {
     expect(subtitle?.textContent).toContain('http://some.recipe/');
 
     // Ingredients
-    el.recipe = { ...baseRecipe, ingredients: 'ingredients' };
+    el.recipe = { ...baseRecipe, ingredients: '**ingredients**' };
     await el.updateComplete;
     items = el.renderRoot.querySelectorAll('ion-item');
     expect(items).toHaveLength(1);
     let viewer = items?.[0].querySelector<HTMLViewer>('html-viewer');
-    expect(viewer?.value).toBe(el.recipe?.ingredients);
+    expect(viewer?.value).toBe('<p><strong>ingredients</strong></p>\n');
 
     // Directions
     el.recipe = { ...baseRecipe, directions: 'directions' };
@@ -73,7 +73,7 @@ describe('recipe-viewer', () => {
     items = el.renderRoot.querySelectorAll('ion-item');
     expect(items).toHaveLength(1);
     viewer = items?.[0].querySelector<HTMLViewer>('html-viewer');
-    expect(viewer?.value).toBe(el.recipe?.directions);
+    expect(viewer?.value).toBe('<p>directions</p>\n');
 
     // Nutrition Info
     el.recipe = { ...baseRecipe, nutritionInfo: 'nutrition' };
@@ -81,7 +81,7 @@ describe('recipe-viewer', () => {
     items = el.renderRoot.querySelectorAll('ion-item');
     expect(items).toHaveLength(1);
     viewer = items?.[0].querySelector<HTMLViewer>('html-viewer');
-    expect(viewer?.value).toBe(el.recipe?.nutritionInfo);
+    expect(viewer?.value).toBe('<p>nutrition</p>\n');
 
     // Storage Instructions
     el.recipe = { ...baseRecipe, storageInstructions: 'storage' };
@@ -89,7 +89,7 @@ describe('recipe-viewer', () => {
     items = el.renderRoot.querySelectorAll('ion-item');
     expect(items).toHaveLength(1);
     viewer = items?.[0].querySelector<HTMLViewer>('html-viewer');
-    expect(viewer?.value).toBe(el.recipe?.storageInstructions);
+    expect(viewer?.value).toBe('<p>storage</p>\n');
 
     // Tags
     let badges = el.renderRoot.querySelectorAll('.tags ion-badge');
@@ -191,7 +191,7 @@ describe('recipe-viewer', () => {
       servingSize: '4',
       time: '30m',
       ingredients: '',
-      directions: '<p>Step 1: Mix {{image:batter.jpg}}</p>',
+      directions: 'Step 1: Mix {{image:batter.jpg}}',
       nutritionInfo: '',
       storageInstructions: '',
       sourceUrl: '',
@@ -202,7 +202,7 @@ describe('recipe-viewer', () => {
     const htmlViewer = el.renderRoot.querySelector<HTMLViewer>('html-viewer');
     expect(htmlViewer).not.toBeNull();
     expect(htmlViewer?.value).toBe(
-      '<p>Step 1: Mix <a href="/uploads/recipes/7/images/batter.jpg" target="_blank" rel="noopener noreferrer"><img src="/uploads/recipes/7/images/batter.jpg" alt="batter.jpg" data-image="batter.jpg"></a></p>'
+      '<p>Step 1: Mix <a href="/uploads/recipes/7/images/batter.jpg" target="_blank" rel="noopener noreferrer"><img src="/uploads/recipes/7/images/batter.jpg" alt="batter.jpg" data-image="batter.jpg"></a></p>\n'
     );
   });
 

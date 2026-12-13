@@ -3,7 +3,7 @@ import { customElement, property, state, query } from 'lit/decorators.js';
 import { Recipe, RecipeState, UserSettings } from '../../helpers/schema.gen';
 import { api } from '../../helpers/api';
 import { configureModalCanDismiss, getContainingModal } from '../../helpers/modals';
-import { getRecipeImageUrl, getRecipeThumbnailUrl, toPresentationHtml, toStorageHtml } from '../../helpers/utils';
+import { getRecipeImageUrl, getRecipeThumbnailUrl } from '../../helpers/utils';
 import { globalStyles } from '../../global/shared-styles';
 import { HTMLEditor } from '../html-editor/html-editor';
 import { InputCustomEvent } from '@ionic/core';
@@ -71,10 +71,10 @@ export class RecipeEditor extends LitElement {
         servingSize: this.servingSizeInput?.value as string,
         time: this.timeInput?.value as string,
         sourceUrl: this.sourceUrlInput?.value as string,
-        ingredients: toStorageHtml(this, this.ingredientsInput?.getCleanHTML()),
-        directions: toStorageHtml(this, this.directionsInput?.getCleanHTML()),
-        storageInstructions: toStorageHtml(this, this.storageInput?.getCleanHTML()),
-        nutritionInfo: toStorageHtml(this, this.nutritionInput?.getCleanHTML()),
+        ingredients: this.ingredientsInput?.getCleanMarkdown() ?? '',
+        directions: this.directionsInput?.getCleanMarkdown() ?? '',
+        storageInstructions: this.storageInput?.getCleanMarkdown() ?? '',
+        nutritionInfo: this.nutritionInput?.getCleanMarkdown() ?? '',
       };
 
       return !this.areEqual(initialRecipe, this.recipe) || (this.imageInput?.files?.length ?? 0) > 0;
@@ -148,33 +148,33 @@ export class RecipeEditor extends LitElement {
             <ion-label position="stacked">Ingredients</ion-label>
             <html-editor
               id="ingredients"
-              .value=${toPresentationHtml(this, this.recipe?.ingredients, this.recipe?.id, false)}
-              @valueChanged=${(e: CustomEvent<string>) => this.recipe = { ...this.recipe, ingredients: toStorageHtml(this, e.detail) }}
+              .value=${this.recipe?.ingredients ?? ''}
+              @valueChanged=${(e: CustomEvent<string>) => this.recipe = { ...this.recipe, ingredients: e.detail }}
             ></html-editor>
           </ion-item>
           <ion-item class="force-overflow" lines="full">
             <ion-label position="stacked">Directions</ion-label>
             <html-editor
               id="directions"
-              .value=${toPresentationHtml(this, this.recipe?.directions, this.recipe?.id, false)}
+              .value=${this.recipe?.directions ?? ''}
               .images=${this.getImagesForEditor()}
-              @valueChanged=${(e: CustomEvent<string>) => this.recipe = { ...this.recipe, directions: toStorageHtml(this, e.detail) }}
+              @valueChanged=${(e: CustomEvent<string>) => this.recipe = { ...this.recipe, directions: e.detail }}
             ></html-editor>
           </ion-item>
           <ion-item lines="full">
             <ion-label position="stacked">Storage Instructions</ion-label>
             <html-editor
               id="storage-instructions"
-              .value=${toPresentationHtml(this, this.recipe?.storageInstructions, this.recipe?.id, false)}
-              @valueChanged=${(e: CustomEvent<string>) => this.recipe = { ...this.recipe, storageInstructions: toStorageHtml(this, e.detail) }}
+              .value=${this.recipe?.storageInstructions ?? ''}
+              @valueChanged=${(e: CustomEvent<string>) => this.recipe = { ...this.recipe, storageInstructions: e.detail }}
             ></html-editor>
           </ion-item>
           <ion-item lines="full">
             <ion-label position="stacked">Nutrition</ion-label>
             <html-editor
               id="nutrition"
-              .value=${toPresentationHtml(this, this.recipe?.nutritionInfo, this.recipe?.id, false)}
-              @valueChanged=${(e: CustomEvent<string>) => this.recipe = { ...this.recipe, nutritionInfo: toStorageHtml(this, e.detail) }}
+              .value=${this.recipe?.nutritionInfo ?? ''}
+              @valueChanged=${(e: CustomEvent<string>) => this.recipe = { ...this.recipe, nutritionInfo: e.detail }}
             ></html-editor>
           </ion-item>
           <ion-item lines="full">

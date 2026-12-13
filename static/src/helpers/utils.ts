@@ -1,5 +1,6 @@
 import { createGesture, GestureDetail } from '@ionic/core';
 import DOMPurify from 'dompurify';
+import { Marked, Tokens } from 'marked';
 import { AccessLevel, User, YesNoAny } from './schema.gen';
 import { SwipeDirection } from '../models';
 
@@ -173,36 +174,6 @@ export async function sendActivatedCallback(router: HTMLIonRouterOutletElement |
   }
 }
 
-export function preProcessMultilineText(text: string | null | undefined) {
-  // This function exists to handle backward compatibility with older versions.
-  // Before the introduction of the WYSIWYG edtior,
-  // all text was rendered as the original text with whitespace preserved.
-
-  if (text == null) {
-    return '';
-  }
-
-  // Return early if there are no newlines in the text.
-  if (!text.includes('\n') && !text.includes('\r')) {
-    return text;
-  }
-
-  // Convert all newlines to <br> tags.
-  text = text.replace(/(\r\n|\r|\n)/g, '<br>');
-
-  // Preserve all consecutive spaces.
-  text = text.replace(/\s{2,}/gm, match => {
-    // Replace multiple spaces with alternating &nbsp; and space characters.
-    // This is to ensure that the text is rendered with the same whitespace as before,
-    // while maintaining the ability for the text to be wrapped.
-    return match.split('').map((char, index) => {
-      return index % 2 === 0 ? '&nbsp;' : char;
-    }).join('');
-  });
-
-  return text;
-}
-
 const ALLOWED_STYLE_PROPERTIES = new Set(['width', 'height']);
 
 DOMPurify.addHook('uponSanitizeAttribute', (_node, data) => {
@@ -228,45 +199,17 @@ DOMPurify.addHook('uponSanitizeAttribute', (_node, data) => {
 export function sanitizeHTML(html: string) {
   // Sanitize the HTML using DOMPurify to prevent XSS attacks while allowing safe formatting.
   return DOMPurify.sanitize(html, {
-    ALLOWED_TAGS: ['b', 'i', 'u', 's', 'strong', 'em', 'p', 'ul', 'ol', 'li', 'br', 'span', 'a', 'img', 'div'],
+    ALLOWED_TAGS: [
+      'b', 'i', 'u', 's', 'del', 'strong', 'em',
+      'p', 'ul', 'ol', 'li', 'br', 'blockquote', 'hr',
+      'span', 'a', 'img', 'div',
+    ],
     ALLOWED_ATTR: ['href', 'target', 'rel', 'src', 'alt', 'data-image', 'data-width', 'data-height', 'class', 'style', 'loading'],
     ALLOW_DATA_ATTR: true,
   });
 }
 
-export function toStorageHtml(host: Element, value: string | null | undefined): string {
-  if (isNullOrEmpty(value)) {
-    return '';
-  }
-
-  const template = host.ownerDocument.createElement('template');
-  template.innerHTML = value;
-  const images = template.content.querySelectorAll('img');
-  images.forEach(img => {
-    const imageName = img.dataset.image;
-    if (!isNullOrEmpty(imageName)) {
-      const parts = [`image:${imageName}`];
-      const width = img.dataset.width ?? img.style.width;
-      if (!isNullOrEmpty(width)) {
-        parts.push(`width=${width}`);
-      }
-      const height = img.dataset.height ?? img.style.height;
-      if (!isNullOrEmpty(height)) {
-        parts.push(`height=${height}`);
-      }
-      const token = `{{${parts.join('|')}}}`;
-      const parent = img.parentElement;
-      if (parent?.tagName.toLowerCase() === 'a' && parent?.children.length === 1) {
-        parent.replaceWith(token);
-      } else {
-        img.replaceWith(token);
-      }
-    }
-  });
-  return sanitizeHTML(template.innerHTML);
-}
-
-export function toPresentationHtml(
+export function markdownToHtml(
   host: Element,
   value: string | null | undefined,
   recipeId: number | null | undefined,
@@ -276,41 +219,71 @@ export function toPresentationHtml(
     return '';
   }
 
-  value = preProcessMultilineText(value);
-  value = value.replace(/\{\{image:([^}|]+)(?:\|([^}]+))?\}\}/g, (_match, imageName: string, attrString?: string) => {
-    const url = getRecipeImageUrl(recipeId, imageName);
-    const template = host.ownerDocument.createElement('template');
+  const markedInstance = new Marked({ gfm: true });
+  const defaultRenderer = new markedInstance.Renderer();
 
-    let width: string | null = null;
-    let height: string | null = null;
-    if (!isNullOrEmpty(attrString)) {
-      for (const part of attrString.split('|')) {
-        const [k, v] = part.split('=');
-        if (k === 'width' && !isNullOrEmpty(v)) {
-          width = v;
-        }
-        if (k === 'height' && !isNullOrEmpty(v)) {
-          height = v;
-        }
-      }
-    }
+  markedInstance.use({
+    renderer: {
+      link(token: Tokens.Link) {
+        const rendered = defaultRenderer.link.call(this, token);
+        return rendered.replace(/^<a /, '<a target="_blank" rel="noopener noreferrer" ');
+      },
+    },
+    extensions: [
+      {
+        name: 'gompImage',
+        level: 'inline',
+        start: (src: string) => src.indexOf('{{image:'),
+        tokenizer: (src: string) => {
+          const match = /^\{\{image:([^}|]+)(?:\|([^}]+))?\}\}/.exec(src);
+          if (match == null) {
+            return undefined;
+          }
+          return {
+            type: 'gompImage',
+            raw: match[0],
+            imageName: match[1],
+            attrString: match[2],
+          };
+        },
+        renderer: (token: Tokens.Generic) => {
+          const imageName = token.imageName as string;
+          const attrString = token.attrString as string | undefined;
+          const url = getRecipeImageUrl(recipeId, imageName);
 
-    const img = createImageElement(host, imageName, url, width, height);
+          let width: string | null = null;
+          let height: string | null = null;
+          if (!isNullOrEmpty(attrString)) {
+            for (const part of attrString.split('|')) {
+              const [k, v] = part.split('=');
+              if (k === 'width' && !isNullOrEmpty(v)) {
+                width = v;
+              }
+              if (k === 'height' && !isNullOrEmpty(v)) {
+                height = v;
+              }
+            }
+          }
 
-    if (!clickable) {
-      template.content.appendChild(img);
-    } else {
-      const fullUrl = getRecipeImageUrl(recipeId, imageName);
-      const a = host.ownerDocument.createElement('a');
-      a.href = fullUrl;
-      a.target = '_blank';
-      a.relList.add('noopener', 'noreferrer');
-      a.appendChild(img);
-      template.content.appendChild(a);
-    }
-    return template.innerHTML;
+          const img = createImageElement(host, imageName, url, width, height);
+          const template = host.ownerDocument.createElement('template');
+          if (!clickable) {
+            template.content.appendChild(img);
+          } else {
+            const a = host.ownerDocument.createElement('a');
+            a.href = url;
+            a.target = '_blank';
+            a.relList.add('noopener', 'noreferrer');
+            a.appendChild(img);
+            template.content.appendChild(a);
+          }
+          return template.innerHTML;
+        },
+      },
+    ],
   });
-  return sanitizeHTML(value);
+
+  return sanitizeHTML(markedInstance.parse(value, { async: false }));
 }
 
 export function createImageElement(

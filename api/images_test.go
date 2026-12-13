@@ -461,6 +461,18 @@ func Test_isImageReferencedInDirections(t *testing.T) {
 			expected:   true,
 		},
 		{
+			name:       "sentinel with height attribute",
+			directions: "Step 1: {{image:foo.jpg|height=300px}} Step 2: Bake.",
+			imageName:  "foo.jpg",
+			expected:   true,
+		},
+		{
+			name:       "sentinel with width and height attributes",
+			directions: "{{image:foo.jpg|width=200|height=300px}}",
+			imageName:  "foo.jpg",
+			expected:   true,
+		},
+		{
 			name:       "different image sentinel",
 			directions: "Step 1: {{image:bar.jpg}}",
 			imageName:  "foo.jpg",

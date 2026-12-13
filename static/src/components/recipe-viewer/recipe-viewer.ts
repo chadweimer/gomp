@@ -2,7 +2,7 @@ import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { Recipe, RecipeCompact, RecipeState } from '../../helpers/schema.gen';
-import { emit, formatDate, getRecipeImageUrl, getRecipeThumbnailUrl, isNullOrEmpty, toPresentationHtml } from '../../helpers/utils';
+import { emit, formatDate, getRecipeImageUrl, getRecipeThumbnailUrl, isNullOrEmpty, markdownToHtml } from '../../helpers/utils';
 import { globalStyles } from '../../global/shared-styles';
 import '../five-star-rating/five-star-rating';
 import '../html-viewer/html-viewer';
@@ -129,7 +129,7 @@ export class RecipeViewer extends LitElement {
                   <ion-label>Ingredients</ion-label>
                 </ion-list-header>
                 <ion-item lines="none">
-                  <html-viewer .value=${toPresentationHtml(this, this.recipe?.ingredients, this.recipe?.id)}></html-viewer>
+                  <html-viewer .value=${markdownToHtml(this, this.recipe?.ingredients, this.recipe?.id)}></html-viewer>
                 </ion-item>
               `
         : nothing}
@@ -139,7 +139,7 @@ export class RecipeViewer extends LitElement {
                   <ion-label>Directions</ion-label>
                 </ion-list-header>
                 <ion-item lines="none">
-                  <html-viewer .value=${toPresentationHtml(this, this.recipe?.directions, this.recipe?.id)}></html-viewer>
+                  <html-viewer .value=${markdownToHtml(this, this.recipe?.directions, this.recipe?.id)}></html-viewer>
                 </ion-item>
               `
         : nothing}
@@ -149,7 +149,7 @@ export class RecipeViewer extends LitElement {
                   <ion-label>Storage Instructions</ion-label>
                 </ion-list-header>
                 <ion-item lines="none">
-                  <html-viewer .value=${toPresentationHtml(this, this.recipe?.storageInstructions, this.recipe?.id)}></html-viewer>
+                  <html-viewer .value=${markdownToHtml(this, this.recipe?.storageInstructions, this.recipe?.id)}></html-viewer>
                 </ion-item>
               `
         : nothing}
@@ -159,7 +159,7 @@ export class RecipeViewer extends LitElement {
                   <ion-label>Nutrition</ion-label>
                 </ion-list-header>
                 <ion-item lines="none">
-                  <html-viewer .value=${toPresentationHtml(this, this.recipe?.nutritionInfo, this.recipe?.id)}></html-viewer>
+                  <html-viewer .value=${markdownToHtml(this, this.recipe?.nutritionInfo, this.recipe?.id)}></html-viewer>
                 </ion-item>
               `
         : nothing}

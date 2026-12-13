@@ -6,11 +6,11 @@ import { NoteCard } from './note-card';
 
 describe('note-card', () => {
   it('renders and binds to note', async () => {
-    const note: Note = { text: 'Some text', createdAt: new Date().toISOString() };
+    const note: Note = { text: '**Some** text', createdAt: new Date().toISOString() };
     const el = await fixture<NoteCard>(html`<note-card .note=${note}></note-card>`);
     const viewer = el.renderRoot.querySelector('html-viewer');
     expect(viewer).not.toBeNull();
-    expect(viewer?.value).toBe(note.text);
+    expect(viewer?.value).toBe('<p><strong>Some</strong> text</p>\n');
   });
 
   it('toggles edit/delete buttons based on readonly prop', async () => {

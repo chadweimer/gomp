@@ -173,6 +173,7 @@ components:
           x-oapi-codegen-extra-tags:
             db: recipe_id
         text:
+          description: Markdown-formatted note text.
           minLength: 1
           type: string
           x-go-custom-tag: db:"note"
@@ -346,21 +347,25 @@ components:
               x-oapi-codegen-extra-tags:
                 db: recipe_time
             nutritionInfo:
+              description: Markdown-formatted nutrition information.
               type: string
               x-go-custom-tag: db:"nutrition_info"
               x-oapi-codegen-extra-tags:
                 db: nutrition_info
             ingredients:
+              description: Markdown-formatted recipe ingredients.
               type: string
               x-go-custom-tag: db:"ingredients"
               x-oapi-codegen-extra-tags:
                 db: ingredients
             directions:
+              description: Markdown-formatted recipe directions, optionally containing inline image tokens.
               type: string
               x-go-custom-tag: db:"directions"
               x-oapi-codegen-extra-tags:
                 db: directions
             storageInstructions:
+              description: Markdown-formatted storage instructions.
               type: string
               x-go-custom-tag: db:"storage_instructions"
               x-oapi-codegen-extra-tags:

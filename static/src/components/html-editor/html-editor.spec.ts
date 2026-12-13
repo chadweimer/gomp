@@ -18,7 +18,7 @@ describe('html-editor', () => {
   ];
 
   it('builds and renders default formatting buttons without image button when images is not provided', async () => {
-    const el = await fixture<HTMLEditor>(html`<html-editor .value=${'<p>Hello world</p>'}></html-editor>`);
+    const el = await fixture<HTMLEditor>(html`<html-editor .value=${'Hello world'}></html-editor>`);
 
     const boldBtn = el.renderRoot.querySelector('ion-button app-icon[name="format_bold"]');
     expect(boldBtn).not.toBeNull();
@@ -39,9 +39,9 @@ describe('html-editor', () => {
     expect(picker).toBeNull();
   });
 
-  it('emits valueChanged on blur', async () => {
+  it('emits valueChanged on blur with markdown', async () => {
     const el = await fixture<HTMLEditor>(
-      html`<html-editor .images=${mockImages} .value=${`<p>Step 1: <img src="${mockImages[0].url}" data-image="${mockImages[0].name}" /></p>`}></html-editor>`
+      html`<html-editor .images=${mockImages} .value=${`Step 1: {{image:${mockImages[0].name}}}`}></html-editor>`
     );
 
     const onValueChanged = vi.fn();
@@ -55,8 +55,7 @@ describe('html-editor', () => {
 
     expect(onValueChanged).toHaveBeenCalledTimes(1);
     const detail = onValueChanged.mock.calls[0][0] as string;
-    expect(detail).toContain(`src="${mockImages[0].url}"`);
-    expect(detail).toContain(`data-image="${mockImages[0].name}"`);
+    expect(detail).toBe(`Step 1: {{image:${mockImages[0].name}}}`);
     outsideEl.remove();
   });
 
@@ -135,7 +134,7 @@ describe('html-editor', () => {
 
   it('inserts image when an image is selected', async () => {
     const el = await fixture<HTMLEditor>(
-      html`<html-editor .images=${mockImages} .value=${'<p>Instructions</p>'}></html-editor>`
+      html`<html-editor .images=${mockImages} .value=${'Instructions'}></html-editor>`
     );
 
     const imageBtn = el.renderRoot.querySelector('ion-button app-icon[name="image"]')?.closest('ion-button');
@@ -159,15 +158,14 @@ describe('html-editor', () => {
     expect(img?.getAttribute('alt')).toBe(mockImages[0].name);
     expect(img?.getAttribute('data-image')).toBe(mockImages[0].name);
 
-    // Event should be emitted with sentinel
-    const currentValue = el.getCleanHTML();
-    expect(currentValue).toContain(`src="${mockImages[0].url}"`);
-    expect(currentValue).toContain(`data-image="${mockImages[0].name}"`);
+    // Markdown output should contain the image token
+    const currentValue = el.getCleanMarkdown();
+    expect(currentValue).toContain(`{{image:${mockImages[0].name}}}`);
   });
 
   it('toggles link panel and creates a link', async () => {
     const el = await fixture<HTMLEditor>(
-      html`<html-editor .value=${'<p>Click here</p>'}></html-editor>`
+      html`<html-editor .value=${'Click here'}></html-editor>`
     );
 
     const linkBtn = el.renderRoot.querySelector<HTMLIonButtonElement>('ion-button[title="Hyperlink"]');
@@ -196,15 +194,29 @@ describe('html-editor', () => {
     const el = await fixture<HTMLEditor>(
       html`<html-editor
         .images=${mockImages}
-        .value=${`<p>Step 1: <img src="${mockImages[0].url}" data-image="${mockImages[0].name}" data-height="250px" /></p>`}
+        .value=${`Step 1: {{image:${mockImages[0].name}|height=250px}}`}
       ></html-editor>`
     );
 
     const img = el.renderRoot.querySelector<HTMLImageElement>('.editor-content img');
     expect(img).not.toBeNull();
+    expect(img?.getAttribute('src')).toBe(mockImages[0].url);
     expect(img?.dataset.image).toBe(mockImages[0].name);
     expect(img?.dataset.height).toBe('250px');
     expect(img?.style.height).toBe('250px');
+    expect(el.getCleanMarkdown()).toBe(`Step 1: {{image:${mockImages[0].name}|height=250px}}`);
+  });
+
+  it('uses empty src when images array does not contain referenced image', async () => {
+    const el = await fixture<HTMLEditor>(
+      html`<html-editor .value=${'Step 1: {{image:photo_1.jpg}}'}></html-editor>`
+    );
+
+    const img = el.renderRoot.querySelector<HTMLImageElement>('.editor-content img');
+    expect(img).not.toBeNull();
+    expect(img?.getAttribute('src')).toBeNull();
+    expect(img?.dataset.image).toBe('photo_1.jpg');
+    expect(el.getCleanMarkdown()).toBe('Step 1: {{image:photo_1.jpg}}');
   });
 
   it('renders formatting buttons in slot="start" and utility buttons in slot="end"', async () => {
@@ -314,9 +326,9 @@ describe('html-editor', () => {
     outsideEl.remove();
   });
 
-  it('returns clean HTML from getCleanHTML()', async () => {
-    const el = await fixture<HTMLEditor>(html`<html-editor .value=${'<p>Initial text</p>'}></html-editor>`);
-    const val = el.getCleanHTML();
-    expect(val).toBe('<p>Initial text</p>');
+  it('returns clean Markdown from getCleanMarkdown()', async () => {
+    const el = await fixture<HTMLEditor>(html`<html-editor .value=${'**Initial** <u>text</u>'}></html-editor>`);
+    const val = el.getCleanMarkdown();
+    expect(val).toBe('**Initial** <u>text</u>');
   });
 });

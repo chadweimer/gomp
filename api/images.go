@@ -105,7 +105,8 @@ func (h apiHandler) DeleteImage(ctx context.Context, request DeleteImageRequestO
 }
 
 func isImageReferencedInDirections(directions, imageName string) bool {
-	return strings.Contains(directions, fmt.Sprintf("{{image:%s}}", imageName))
+	return strings.Contains(directions, fmt.Sprintf("{{image:%s}}", imageName)) ||
+		strings.Contains(directions, fmt.Sprintf("{{image:%s|", imageName))
 }
 
 func (h apiHandler) setMainImageIfNecessary(ctx context.Context, recipeID int64, justDeletedImageName *string) error {

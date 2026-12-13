@@ -67,13 +67,13 @@ describe('recipe-print', () => {
     const recipe: Recipe = {
       ...baseRecipe,
       id: 9,
-      directions: '<p>Pour mix {{image:waffle.jpg}}</p>',
+      directions: 'Pour mix {{image:waffle.jpg}}',
     };
     const el = await fixture<RecipePrint>(html`<recipe-print .recipe=${recipe}></recipe-print>`);
     const htmlViewer = el.renderRoot.querySelector('html-viewer');
     expect(htmlViewer).not.toBeNull();
     expect(htmlViewer?.value).toBe(
-      '<p>Pour mix <img src="/uploads/recipes/9/images/waffle.jpg" alt="waffle.jpg" data-image="waffle.jpg"></p>'
+      '<p>Pour mix <img src="/uploads/recipes/9/images/waffle.jpg" alt="waffle.jpg" data-image="waffle.jpg"></p>\n'
     );
   });
 });

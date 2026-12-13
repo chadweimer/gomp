@@ -2,6 +2,7 @@ import { InputCustomEvent, isPlatform } from '@ionic/core';
 import { ChainedCommands, Editor } from '@tiptap/core';
 import { Selection } from '@tiptap/extensions';
 import InvisibleCharacters, { HardBreakNode, ParagraphNode } from '@tiptap/extension-invisible-characters';
+import { Markdown } from '@tiptap/markdown';
 import StarterKit from '@tiptap/starter-kit';
 import { LitElement, html, css, PropertyValues, nothing } from 'lit';
 import { customElement, property, state, query } from 'lit/decorators.js';
@@ -297,9 +298,9 @@ export class HTMLEditor extends LitElement {
   updated(changedProperties: PropertyValues<this>) {
     if (changedProperties.has('value')) {
       if (this.editor != null && !this.editor.isDestroyed) {
-        const currentHTML = this.getCleanHTML();
-        if ((this.value ?? '') !== currentHTML) {
-          this.editor.commands.setContent(this.value ?? '', { emitUpdate: false });
+        const currentMarkdown = this.getCleanMarkdown();
+        if ((this.value ?? '') !== currentMarkdown) {
+          this.editor.commands.setContent(this.value ?? '', { emitUpdate: false, contentType: 'markdown' });
           this.updateButtonStates();
         }
       }
@@ -312,12 +313,12 @@ export class HTMLEditor extends LitElement {
     this.editor = null;
   }
 
-  getCleanHTML() {
+  getCleanMarkdown() {
     if (this.editor == null || this.editor.isDestroyed) {
       return this.value ?? '';
     }
-    const htmlContent = this.editor.getHTML();
-    return htmlContent === '<p></p>' ? '' : htmlContent;
+    const markdown = this.editor.getMarkdown();
+    return markdown.trim() === '' ? '' : markdown;
   }
 
   render() {
@@ -539,6 +540,13 @@ export class HTMLEditor extends LitElement {
           minHeight: 50,
           alwaysPreserveAspectRatio: true,
         },
+        resolveImageUrl: (name) => this.resolveImageUrl(name),
+      }),
+      Markdown.configure({
+        indentation: {
+          style: 'space',
+          size: 2,
+        },
       }),
       InvisibleCharacters.configure({
         builders: [new HardBreakNode(), new ParagraphNode()],
@@ -551,6 +559,7 @@ export class HTMLEditor extends LitElement {
       element: this.editorContentRef,
       extensions,
       content: this.value ?? '',
+      contentType: 'markdown',
       onTransaction: () => {
         this.updateButtonStates();
       },
@@ -575,7 +584,11 @@ export class HTMLEditor extends LitElement {
     }
 
     this.activePanel = null;
-    emit(this, 'valueChanged', this.getCleanHTML());
+    emit(this, 'valueChanged', this.getCleanMarkdown());
+  }
+
+  private resolveImageUrl(name: string) {
+    return this.images?.find((img) => img.name === name)?.url ?? '';
   }
 
   private updateButtonStates() {
