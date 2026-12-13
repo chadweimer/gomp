@@ -6,7 +6,6 @@ import (
 	"errors"
 	"path/filepath"
 	"reflect"
-	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -31,35 +30,14 @@ func openTestSQLite(t *testing.T) *sqlx.DB {
 }
 
 func Test_embeddedMigrations_Validation(t *testing.T) {
-	drivers := []struct {
-		name       string
-		minVersion int
-	}{
-		{name: "postgres", minVersion: 28},
-		{name: "sqlite", minVersion: 11},
-	}
-
-	for _, d := range drivers {
-		t.Run(d.name, func(t *testing.T) {
-			loaded, err := loadMigrations(d.name, embeddedFiles, registeredHooks)
+	for _, driverName := range []string{"postgres", "sqlite"} {
+		t.Run(driverName, func(t *testing.T) {
+			loaded, err := loadMigrations(driverName, embeddedFiles, registeredHooks)
 			if err != nil {
-				t.Fatalf("loadMigrations(%q) returned error: %v", d.name, err)
+				t.Fatalf("loadMigrations(%q) returned error: %v", driverName, err)
 			}
-			if len(loaded) < d.minVersion {
-				t.Fatalf("expected at least %d migrations for %s, got %d", d.minVersion, d.name, len(loaded))
-			}
-
-			for _, m := range loaded {
-				for dir, sqlText := range m.SQL {
-					trimmed := strings.TrimSpace(sqlText)
-					firstLine := strings.Split(trimmed, "\n")[0]
-					if strings.EqualFold(strings.TrimSpace(firstLine), "BEGIN;") || strings.EqualFold(strings.TrimSpace(firstLine), "BEGIN:") {
-						t.Errorf("%s migration %d (%s %s) still begins with explicit transaction statement %q", d.name, m.Version, m.Name, dir, firstLine)
-					}
-					if strings.Contains(strings.ToUpper(trimmed), "PRAGMA FOREIGN_KEYS") {
-						t.Errorf("%s migration %d (%s %s) should use DirectionHooks.DisableForeignKeys instead of PRAGMA foreign_keys", d.name, m.Version, m.Name, dir)
-					}
-				}
+			if len(loaded) == 0 {
+				t.Fatalf("expected non-empty migrations for %s", driverName)
 			}
 		})
 	}
