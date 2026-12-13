@@ -221,23 +221,36 @@ func newHTMLToMarkdownConverter() *converter.Converter {
 		),
 	)
 
-	// Custom inline renderer for <u>: base.RenderAsHTMLWrapper inserts block-style \n\n around children
-	// and emits empty tags, while base.RenderAsHTML leaves nested formatting as raw HTML.
-	conv.Register.RendererFor("u", converter.TagTypeInline, func(ctx converter.Context, w converter.Writer, n *html.Node) converter.RenderStatus {
-		var buf bytes.Buffer
-		ctx.RenderChildNodes(ctx, &buf, n)
-		content := buf.String()
-		if content == "" {
-			return converter.RenderSuccess
-		}
-
-		if _, err := w.WriteString("<u>" + content + "</u>"); err != nil {
-			return converter.RenderTryNext
-		}
-		return converter.RenderSuccess
-	}, converter.PriorityStandard)
+	// Preserve <u> as inline HTML while converting its children as Markdown.
+	conv.Register.RendererFor("u", converter.TagTypeInline, renderAsHTMLWrapper, converter.PriorityStandard)
 
 	return conv
+}
+
+// renderAsHTMLWrapper renders an HTML element wrapper around Markdown-converted children,
+// supporting both block tags (separated by blank lines like base.RenderAsHTMLWrapper) and inline tags.
+func renderAsHTMLWrapper(ctx converter.Context, w converter.Writer, n *html.Node) converter.RenderStatus {
+	var buf bytes.Buffer
+	ctx.RenderChildNodes(ctx, &buf, n)
+	content := buf.String()
+	if content == "" {
+		return converter.RenderSuccess
+	}
+
+	tagName := strings.ToLower(n.Data)
+	tagType, _ := ctx.GetTagType(tagName)
+
+	var wrapped string
+	if tagType == converter.TagTypeBlock {
+		wrapped = fmt.Sprintf("<%s>\n\n%s\n\n</%s>", tagName, content, tagName)
+	} else {
+		wrapped = fmt.Sprintf("<%s>%s</%s>", tagName, content, tagName)
+	}
+
+	if _, err := w.WriteString(wrapped); err != nil {
+		return converter.RenderTryNext
+	}
+	return converter.RenderSuccess
 }
 
 func htmlToMarkdown(input string) (string, error) {

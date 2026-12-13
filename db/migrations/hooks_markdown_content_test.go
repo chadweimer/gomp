@@ -3,6 +3,10 @@ package migrations
 import (
 	"strings"
 	"testing"
+
+	"github.com/JohannesKaufmann/html-to-markdown/v2/converter"
+	"github.com/JohannesKaufmann/html-to-markdown/v2/plugin/base"
+	"github.com/JohannesKaufmann/html-to-markdown/v2/plugin/commonmark"
 )
 
 func Test_htmlToMarkdown(t *testing.T) {
@@ -35,6 +39,11 @@ func Test_htmlToMarkdown(t *testing.T) {
 			name:  "underline preserved",
 			input: "<p>Serve <u>immediately</u> while hot.</p>",
 			want:  "Serve <u>immediately</u> while hot.",
+		},
+		{
+			name:  "underline with nested formatting",
+			input: "<p>Serve <u><strong>very</strong> hot</u>.</p>",
+			want:  "Serve <u>**very** hot</u>.",
 		},
 		{
 			name:  "empty underline dropped",
@@ -91,6 +100,51 @@ func Test_htmlToMarkdown(t *testing.T) {
 			}
 			if got != test.want {
 				t.Errorf("htmlToMarkdown(%q) = %q, want %q", test.input, got, test.want)
+			}
+		})
+	}
+}
+
+func Test_renderAsHTMLWrapper(t *testing.T) {
+	conv := converter.NewConverter(
+		converter.WithPlugins(
+			base.NewBasePlugin(),
+			commonmark.NewCommonmarkPlugin(),
+		),
+	)
+	conv.Register.RendererFor("mark", converter.TagTypeInline, renderAsHTMLWrapper, converter.PriorityStandard)
+	conv.Register.RendererFor("aside", converter.TagTypeBlock, renderAsHTMLWrapper, converter.PriorityStandard)
+
+	tests := []struct {
+		name  string
+		input string
+		want  string
+	}{
+		{
+			name:  "inline tag wraps children without newlines",
+			input: "<p>Use <mark><strong>fresh</strong> herbs</mark>.</p>",
+			want:  "Use <mark>**fresh** herbs</mark>.",
+		},
+		{
+			name:  "block tag wraps children with blank lines",
+			input: "<aside><p>Tip: <em>chill</em> first.</p></aside>",
+			want:  "<aside>\n\nTip: *chill* first.\n\n</aside>",
+		},
+		{
+			name:  "empty wrapper dropped",
+			input: "<p>Text<mark></mark></p><aside></aside>",
+			want:  "Text",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got, err := conv.ConvertString(test.input)
+			if err != nil {
+				t.Fatalf("ConvertString(%q) error: %v", test.input, err)
+			}
+			if got != test.want {
+				t.Errorf("ConvertString(%q) = %q, want %q", test.input, got, test.want)
 			}
 		})
 	}
