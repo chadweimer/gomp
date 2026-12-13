@@ -348,9 +348,9 @@ func loadMigration(entry fs.DirEntry, driverName string, fsys fs.FS, byVersion m
 		return fmt.Errorf("mismatched migration names for %s version %d: %q vs %q", driverName, version, m.name, name)
 	}
 
-	switch direction {
-	case string(DirectionUp), string(DirectionDown):
-		dir := Direction(direction)
+	dir := Direction(direction)
+	switch dir {
+	case DirectionUp, DirectionDown:
 		if _, exists := m.sql[dir]; exists {
 			return fmt.Errorf("duplicate %s migration for %s version %d", dir, driverName, version)
 		}
