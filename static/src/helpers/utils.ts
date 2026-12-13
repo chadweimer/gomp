@@ -219,7 +219,7 @@ export function markdownToHtml(
     return '';
   }
 
-  const markedInstance = new Marked({ gfm: true });
+  const markedInstance = new Marked();
   const defaultRenderer = new markedInstance.Renderer();
 
   markedInstance.use({
@@ -299,12 +299,14 @@ export function createImageElement(
   img.alt = imageName;
   img.dataset.image = imageName;
   if (!isNullOrEmpty(width)) {
-    img.dataset.width = width;
-    img.style.width = width.endsWith('%') || width.endsWith('px') ? width : `${width}px`;
+    const normalizedWidth = width.endsWith('%') || width.endsWith('px') ? width : `${width}px`;
+    img.dataset.width = normalizedWidth;
+    img.style.width = normalizedWidth;
   }
   if (!isNullOrEmpty(height)) {
-    img.dataset.height = height;
-    img.style.height = height.endsWith('%') || height.endsWith('px') ? height : `${height}px`;
+    const normalizedHeight = height.endsWith('%') || height.endsWith('px') ? height : `${height}px`;
+    img.dataset.height = normalizedHeight;
+    img.style.height = normalizedHeight;
   }
   return img;
 }

@@ -73,7 +73,7 @@ describe('utils', () => {
       const directions = '{{image:my_cake_2.png|width=300|height=400px}}';
       const output = markdownToHtml(globalThis.document.body, directions, 10, false);
       expect(output).toContain('data-image="my_cake_2.png"');
-      expect(output).toContain('data-width="300"');
+      expect(output).toContain('data-width="300px"');
       expect(output).toContain('data-height="400px"');
       expect(output).toContain('width: 300px');
       expect(output).toContain('height: 400px');

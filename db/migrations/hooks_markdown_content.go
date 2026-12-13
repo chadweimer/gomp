@@ -221,6 +221,8 @@ func newHTMLToMarkdownConverter() *converter.Converter {
 		),
 	)
 
+	// Custom inline renderer for <u>: base.RenderAsHTMLWrapper inserts block-style \n\n around children
+	// and emits empty tags, while base.RenderAsHTML leaves nested formatting as raw HTML.
 	conv.Register.RendererFor("u", converter.TagTypeInline, func(ctx converter.Context, w converter.Writer, n *html.Node) converter.RenderStatus {
 		var buf bytes.Buffer
 		ctx.RenderChildNodes(ctx, &buf, n)
