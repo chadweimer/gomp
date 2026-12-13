@@ -1,6 +1,6 @@
 import { createGesture, GestureDetail } from '@ionic/core';
 import DOMPurify from 'dompurify';
-import { Marked, Tokens } from 'marked';
+import { Marked, Token, Tokens, TokensList } from 'marked';
 import { AccessLevel, User, YesNoAny } from './schema.gen';
 import { SwipeDirection } from '../models';
 
@@ -209,6 +209,97 @@ export function sanitizeHTML(html: string) {
   });
 }
 
+function findTrailingBlankLinesStart(raw: string): number {
+  let i = raw.length;
+  let newlineCount = 0;
+
+  while (i > 0) {
+    const ch = raw[i - 1];
+    if (ch === '\n') {
+      newlineCount++;
+      i--;
+    } else if (ch === ' ' || ch === '\t' || ch === '\r' || /\s/.test(ch)) {
+      i--;
+    } else {
+      break;
+    }
+  }
+
+  if (newlineCount < 2) {
+    return -1;
+  }
+
+  while (i < raw.length && raw[i] !== '\n') {
+    i++;
+  }
+  return i;
+}
+
+function extractAbsorbedBlankLines(tokens: Token[]): Token[] {
+  return tokens.flatMap((token, index) => {
+    if (token.type === 'space' || tokens[index + 1]?.type === 'space') {
+      return [token];
+    }
+
+    const raw = token.raw ?? '';
+    const startIndex = findTrailingBlankLinesStart(raw);
+    if (startIndex < 0) {
+      return [token];
+    }
+
+    return [
+      { ...token, raw: raw.slice(0, startIndex) },
+      { type: 'space', raw: raw.slice(startIndex) },
+    ];
+  });
+}
+
+function expandBlankLineParagraphs(tokens: Token[] | TokensList): Token[] | TokensList {
+  const normalized = extractAbsorbedBlankLines(tokens);
+  const nonSpaceIndexes: number[] = [];
+  for (let i = 0; i < normalized.length; i++) {
+    if (normalized[i].type !== 'space') {
+      nonSpaceIndexes.push(i);
+    }
+  }
+
+  let prevNonSpaceIndex = -1;
+  let nextPointer = 0;
+  const expanded = normalized.flatMap((token, index) => {
+    while (nextPointer < nonSpaceIndexes.length && nonSpaceIndexes[nextPointer] < index) {
+      prevNonSpaceIndex = nonSpaceIndexes[nextPointer];
+      nextPointer++;
+    }
+
+    if (token.type !== 'space') {
+      return [token];
+    }
+
+    const nextNonSpaceIndex = nonSpaceIndexes[nextPointer] ?? -1;
+    const separatorCount = ((token.raw ?? '').replaceAll('\r\n', '\n').match(/\n\n/g) ?? []).length;
+    const emptyParagraphCount = Math.max(
+      separatorCount - (prevNonSpaceIndex === -1 || nextNonSpaceIndex === -1 ? 0 : 1),
+      0
+    );
+
+    if (emptyParagraphCount === 0) {
+      return [token];
+    }
+
+    return Array.from({ length: emptyParagraphCount }, (): Tokens.Paragraph => ({
+      type: 'paragraph',
+      raw: '',
+      text: '',
+      tokens: [],
+    }));
+  });
+
+  if ('links' in tokens) {
+    return Object.assign(expanded, { links: tokens.links });
+  }
+  return expanded;
+}
+
 export function markdownToHtml(
   host: Element,
   value: string | null | undefined,
@@ -223,6 +314,11 @@ export function markdownToHtml(
   const defaultRenderer = new markedInstance.Renderer();
 
   markedInstance.use({
+    hooks: {
+      processAllTokens(tokens) {
+        return expandBlankLineParagraphs(tokens);
+      },
+    },
     renderer: {
       link(token: Tokens.Link) {
         const rendered = defaultRenderer.link.call(this, token);

@@ -85,5 +85,24 @@ describe('utils', () => {
       expect(output).not.toContain('<script');
       expect(output).not.toContain('javascript:');
     });
+
+    it('renders blank-line paragraphs consistently with Tiptap markdown', () => {
+      expect(markdownToHtml(globalThis.document.body, 'text\n\ntext', 1)).toBe('<p>text</p>\n<p>text</p>\n');
+      expect(markdownToHtml(globalThis.document.body, 'text\n\n\n\ntext', 1)).toBe('<p>text</p>\n<p></p>\n<p>text</p>\n');
+      expect(markdownToHtml(globalThis.document.body, 'text\n\n\n\n&nbsp;\n\ntext', 1)).toBe(
+        '<p>text</p>\n<p></p>\n<p>&nbsp;</p>\n<p>text</p>\n',
+      );
+      expect(markdownToHtml(globalThis.document.body, 'text\n\n&nbsp;\n\ntext', 1)).toBe(
+        '<p>text</p>\n<p>&nbsp;</p>\n<p>text</p>\n',
+      );
+      expect(markdownToHtml(globalThis.document.body, '- a\n- b\n\ntext', 1)).toBe(
+        '<ul>\n<li>a</li>\n<li>b</li>\n</ul>\n<p>text</p>\n',
+      );
+      expect(markdownToHtml(globalThis.document.body, '- a\n- b\n\n\n\ntext', 1)).toBe(
+        '<ul>\n<li>a</li>\n<li>b</li>\n</ul>\n<p></p>\n<p>text</p>\n',
+      );
+      expect(markdownToHtml(globalThis.document.body, '\n\ntext', 1)).toBe('<p></p>\n<p>text</p>\n');
+      expect(markdownToHtml(globalThis.document.body, 'text\n\n', 1)).toBe('<p>text</p>\n<p></p>\n');
+    });
   });
 });
