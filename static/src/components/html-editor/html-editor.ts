@@ -3,12 +3,11 @@ import { ChainedCommands, Editor } from '@tiptap/core';
 import { Selection } from '@tiptap/extensions';
 import InvisibleCharacters, { HardBreakNode, ParagraphNode } from '@tiptap/extension-invisible-characters';
 import { Markdown } from '@tiptap/markdown';
-import StarterKit from '@tiptap/starter-kit';
 import { LitElement, html, css, PropertyValues, nothing } from 'lit';
 import { customElement, property, state, query } from 'lit/decorators.js';
 import { emit, isNullOrEmpty } from '../../helpers/utils';
 import { globalStyles } from '../../global/shared-styles';
-import { GompImage } from './extensions';
+import { createBaseExtensions, GompImage } from './extensions';
 import '../app-icon/app-icon';
 
 type Panel = 'imagePicker' | 'linkPanel' | 'helpPanel';
@@ -519,28 +518,9 @@ export class HTMLEditor extends LitElement {
     }
 
     const extensions = [
-      StarterKit.configure({
-        code: false,
-        codeBlock: false,
-        heading: false,
-        link: {
-          openOnClick: false,
-          HTMLAttributes: {
-            target: '_blank',
-            rel: 'noopener noreferrer',
-          },
-        },
-        trailingNode: false,
-      }),
-      GompImage.configure({
-        inline: true,
-        resize: {
-          enabled: true,
-          minWidth: 50,
-          minHeight: 50,
-          alwaysPreserveAspectRatio: true,
-        },
+      ...createBaseExtensions({
         resolveImageUrl: (name) => this.resolveImageUrl(name),
+        resizableImages: true,
       }),
       Markdown.configure({
         indentation: {

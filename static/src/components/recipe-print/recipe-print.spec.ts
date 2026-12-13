@@ -73,7 +73,7 @@ describe('recipe-print', () => {
     const htmlViewer = el.renderRoot.querySelector('html-viewer');
     expect(htmlViewer).not.toBeNull();
     expect(htmlViewer?.value).toBe(
-      '<p>Pour mix <img src="/uploads/recipes/9/images/waffle.jpg" alt="waffle.jpg" data-image="waffle.jpg"></p>\n'
+      '<p>Pour mix <img loading="lazy" src="/uploads/recipes/9/images/waffle.jpg" alt="waffle.jpg" data-image="waffle.jpg"></p>'
     );
   });
 });

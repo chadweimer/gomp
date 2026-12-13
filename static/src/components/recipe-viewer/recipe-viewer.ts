@@ -129,7 +129,7 @@ export class RecipeViewer extends LitElement {
                   <ion-label>Ingredients</ion-label>
                 </ion-list-header>
                 <ion-item lines="none">
-                  <html-viewer .value=${markdownToHtml(this, this.recipe?.ingredients, this.recipe?.id)}></html-viewer>
+                  <html-viewer .value=${markdownToHtml(this.recipe?.ingredients, this.recipe?.id)}></html-viewer>
                 </ion-item>
               `
         : nothing}
@@ -139,7 +139,7 @@ export class RecipeViewer extends LitElement {
                   <ion-label>Directions</ion-label>
                 </ion-list-header>
                 <ion-item lines="none">
-                  <html-viewer .value=${markdownToHtml(this, this.recipe?.directions, this.recipe?.id)}></html-viewer>
+                  <html-viewer .value=${markdownToHtml(this.recipe?.directions, this.recipe?.id)}></html-viewer>
                 </ion-item>
               `
         : nothing}
@@ -149,7 +149,7 @@ export class RecipeViewer extends LitElement {
                   <ion-label>Storage Instructions</ion-label>
                 </ion-list-header>
                 <ion-item lines="none">
-                  <html-viewer .value=${markdownToHtml(this, this.recipe?.storageInstructions, this.recipe?.id)}></html-viewer>
+                  <html-viewer .value=${markdownToHtml(this.recipe?.storageInstructions, this.recipe?.id)}></html-viewer>
                 </ion-item>
               `
         : nothing}
@@ -159,7 +159,7 @@ export class RecipeViewer extends LitElement {
                   <ion-label>Nutrition</ion-label>
                 </ion-list-header>
                 <ion-item lines="none">
-                  <html-viewer .value=${markdownToHtml(this, this.recipe?.nutritionInfo, this.recipe?.id)}></html-viewer>
+                  <html-viewer .value=${markdownToHtml(this.recipe?.nutritionInfo, this.recipe?.id)}></html-viewer>
                 </ion-item>
               `
         : nothing}

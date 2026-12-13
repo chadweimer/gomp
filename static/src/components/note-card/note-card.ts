@@ -40,7 +40,7 @@ export class NoteCard extends LitElement {
         : nothing}
         </ion-card-header>
         <ion-card-content>
-          <html-viewer .value=${markdownToHtml(this, this.note?.text, this.note?.recipeId)}></html-viewer>
+          <html-viewer .value=${markdownToHtml(this.note?.text, this.note?.recipeId)}></html-viewer>
         </ion-card-content>
         ${!this.readonly
         ? html`

@@ -1,8 +1,17 @@
-import { JSONContent, MarkdownParseHelpers, MarkdownToken } from '@tiptap/core';
+import { Extensions, JSONContent, MarkdownParseHelpers, MarkdownToken, mergeAttributes } from '@tiptap/core';
 import Image, { ImageOptions } from '@tiptap/extension-image';
+import StarterKit from '@tiptap/starter-kit';
 
 export interface GompImageOptions extends ImageOptions {
+  clickable: boolean;
   resolveImageUrl?: (imageName: string) => string;
+}
+
+export interface BaseExtensionsOptions {
+  resolveImageUrl?: (imageName: string) => string;
+  resizableImages?: boolean;
+  clickableImages?: boolean;
+  lazyImages?: boolean;
 }
 
 type ImageAttributeValue = string | number | null | undefined;
@@ -44,6 +53,7 @@ export const GompImage = Image.extend<GompImageOptions>({
       allowBase64: parent?.allowBase64 ?? false,
       HTMLAttributes: parent?.HTMLAttributes ?? {},
       resize: parent?.resize ?? false,
+      clickable: false,
       resolveImageUrl: undefined,
     };
   },
@@ -87,6 +97,16 @@ export const GompImage = Image.extend<GompImageOptions>({
         tag: 'img[src]',
       },
     ];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    const attrs = mergeAttributes(this.options.HTMLAttributes, HTMLAttributes) as Record<string, string | undefined>;
+    const dataImage = attrs['data-image'];
+    const src = attrs.src;
+    if (this.options.clickable && dataImage != null && dataImage !== '' && src != null && src !== '') {
+      return ['a', { href: src, target: '_blank', rel: 'noopener noreferrer' }, ['img', attrs]];
+    }
+    return ['img', attrs];
   },
 
   markdownTokenizer: {
@@ -170,3 +190,35 @@ export const GompImage = Image.extend<GompImageOptions>({
     return title !== '' ? `![${alt}](${src} "${title}")` : `![${alt}](${src})`;
   },
 });
+
+export function createBaseExtensions(options: BaseExtensionsOptions = {}): Extensions {
+  return [
+    StarterKit.configure({
+      code: false,
+      codeBlock: false,
+      heading: false,
+      link: {
+        openOnClick: false,
+        HTMLAttributes: {
+          target: '_blank',
+          rel: 'noopener noreferrer',
+        },
+      },
+      trailingNode: false,
+    }),
+    GompImage.configure({
+      inline: true,
+      clickable: options.clickableImages === true,
+      HTMLAttributes: options.lazyImages === true ? { loading: 'lazy' } : {},
+      resize: options.resizableImages === true
+        ? {
+            enabled: true,
+            minWidth: 50,
+            minHeight: 50,
+            alwaysPreserveAspectRatio: true,
+          }
+        : false,
+      resolveImageUrl: options.resolveImageUrl,
+    }),
+  ];
+}

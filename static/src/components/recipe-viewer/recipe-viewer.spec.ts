@@ -65,7 +65,7 @@ describe('recipe-viewer', () => {
     items = el.renderRoot.querySelectorAll('ion-item');
     expect(items).toHaveLength(1);
     let viewer = items?.[0].querySelector<HTMLViewer>('html-viewer');
-    expect(viewer?.value).toBe('<p><strong>ingredients</strong></p>\n');
+    expect(viewer?.value).toBe('<p><strong>ingredients</strong></p>');
 
     // Directions
     el.recipe = { ...baseRecipe, directions: 'directions' };
@@ -73,7 +73,7 @@ describe('recipe-viewer', () => {
     items = el.renderRoot.querySelectorAll('ion-item');
     expect(items).toHaveLength(1);
     viewer = items?.[0].querySelector<HTMLViewer>('html-viewer');
-    expect(viewer?.value).toBe('<p>directions</p>\n');
+    expect(viewer?.value).toBe('<p>directions</p>');
 
     // Nutrition Info
     el.recipe = { ...baseRecipe, nutritionInfo: 'nutrition' };
@@ -81,7 +81,7 @@ describe('recipe-viewer', () => {
     items = el.renderRoot.querySelectorAll('ion-item');
     expect(items).toHaveLength(1);
     viewer = items?.[0].querySelector<HTMLViewer>('html-viewer');
-    expect(viewer?.value).toBe('<p>nutrition</p>\n');
+    expect(viewer?.value).toBe('<p>nutrition</p>');
 
     // Storage Instructions
     el.recipe = { ...baseRecipe, storageInstructions: 'storage' };
@@ -89,7 +89,7 @@ describe('recipe-viewer', () => {
     items = el.renderRoot.querySelectorAll('ion-item');
     expect(items).toHaveLength(1);
     viewer = items?.[0].querySelector<HTMLViewer>('html-viewer');
-    expect(viewer?.value).toBe('<p>storage</p>\n');
+    expect(viewer?.value).toBe('<p>storage</p>');
 
     // Tags
     let badges = el.renderRoot.querySelectorAll('.tags ion-badge');
@@ -202,7 +202,7 @@ describe('recipe-viewer', () => {
     const htmlViewer = el.renderRoot.querySelector<HTMLViewer>('html-viewer');
     expect(htmlViewer).not.toBeNull();
     expect(htmlViewer?.value).toBe(
-      '<p>Step 1: Mix <a href="/uploads/recipes/7/images/batter.jpg" target="_blank" rel="noopener noreferrer"><img src="/uploads/recipes/7/images/batter.jpg" alt="batter.jpg" data-image="batter.jpg"></a></p>\n'
+      '<p>Step 1: Mix <a href="/uploads/recipes/7/images/batter.jpg" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="/uploads/recipes/7/images/batter.jpg" alt="batter.jpg" data-image="batter.jpg"></a></p>'
     );
   });
 

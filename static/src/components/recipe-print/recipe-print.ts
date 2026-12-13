@@ -92,7 +92,7 @@ export class RecipePrint extends LitElement {
         ? html`
               <section>
                 <h2>Ingredients</h2>
-                <html-viewer .value=${markdownToHtml(this, this.recipe?.ingredients, this.recipe?.id, false)}></html-viewer>
+                <html-viewer .value=${markdownToHtml(this.recipe?.ingredients, this.recipe?.id, false)}></html-viewer>
               </section>
             `
         : nothing}
@@ -100,7 +100,7 @@ export class RecipePrint extends LitElement {
         ? html`
               <section>
                 <h2>Directions</h2>
-                <html-viewer .value=${markdownToHtml(this, this.recipe?.directions, this.recipe?.id, false)}></html-viewer>
+                <html-viewer .value=${markdownToHtml(this.recipe?.directions, this.recipe?.id, false)}></html-viewer>
               </section>
             `
         : nothing}
@@ -108,7 +108,7 @@ export class RecipePrint extends LitElement {
         ? html`
               <section>
                 <h2>Storage Instructions</h2>
-                <html-viewer .value=${markdownToHtml(this, this.recipe?.storageInstructions, this.recipe?.id, false)}></html-viewer>
+                <html-viewer .value=${markdownToHtml(this.recipe?.storageInstructions, this.recipe?.id, false)}></html-viewer>
               </section>
             `
         : nothing}

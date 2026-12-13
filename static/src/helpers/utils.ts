@@ -1,8 +1,11 @@
 import { createGesture, GestureDetail } from '@ionic/core';
+import { getHTMLFromFragment, getSchema } from '@tiptap/core';
+import { MarkdownManager } from '@tiptap/markdown';
+import { Node as ProseMirrorNode, Schema } from '@tiptap/pm/model';
 import DOMPurify from 'dompurify';
-import { Marked, Token, Tokens, TokensList } from 'marked';
 import { AccessLevel, User, YesNoAny } from './schema.gen';
 import { SwipeDirection } from '../models';
+import { createBaseExtensions } from '../components/html-editor/extensions';
 
 export interface ComponentWithActivatedCallback {
   activatedCallback?: () => Promise<void>;
@@ -209,202 +212,65 @@ export function sanitizeHTML(html: string) {
   });
 }
 
-function findTrailingBlankLinesStart(raw: string): number {
-  let i = raw.length;
-  let newlineCount = 0;
-
-  while (i > 0) {
-    const ch = raw[i - 1];
-    if (ch === '\n') {
-      newlineCount++;
-      i--;
-    } else if (ch === ' ' || ch === '\t' || ch === '\r' || /\s/.test(ch)) {
-      i--;
-    } else {
-      break;
-    }
-  }
-
-  if (newlineCount < 2) {
-    return -1;
-  }
-
-  while (i < raw.length && raw[i] !== '\n') {
-    i++;
-  }
-  return i;
+interface MarkdownRenderer {
+  manager: MarkdownManager;
+  clickableSchema: Schema;
+  plainSchema: Schema;
 }
 
-function extractAbsorbedBlankLines(tokens: Token[]): Token[] {
-  return tokens.flatMap((token, index) => {
-    if (token.type === 'space' || tokens[index + 1]?.type === 'space') {
-      return [token];
-    }
+let activeRecipeId: number | null | undefined;
+let cachedRenderer: MarkdownRenderer | null = null;
 
-    const raw = token.raw ?? '';
-    const startIndex = findTrailingBlankLinesStart(raw);
-    if (startIndex < 0) {
-      return [token];
-    }
-
-    return [
-      { ...token, raw: raw.slice(0, startIndex) },
-      { type: 'space', raw: raw.slice(startIndex) },
-    ];
-  });
-}
-
-function expandBlankLineParagraphs(tokens: Token[] | TokensList): Token[] | TokensList {
-  const normalized = extractAbsorbedBlankLines(tokens);
-  const nonSpaceIndexes: number[] = [];
-  for (let i = 0; i < normalized.length; i++) {
-    if (normalized[i].type !== 'space') {
-      nonSpaceIndexes.push(i);
-    }
+function getMarkdownRenderer(): MarkdownRenderer {
+  if (cachedRenderer != null) {
+    return cachedRenderer;
   }
 
-  let prevNonSpaceIndex = -1;
-  let nextPointer = 0;
-  const expanded = normalized.flatMap((token, index) => {
-    while (nextPointer < nonSpaceIndexes.length && nonSpaceIndexes[nextPointer] < index) {
-      prevNonSpaceIndex = nonSpaceIndexes[nextPointer];
-      nextPointer++;
-    }
-
-    if (token.type !== 'space') {
-      return [token];
-    }
-
-    const nextNonSpaceIndex = nonSpaceIndexes[nextPointer] ?? -1;
-    const separatorCount = ((token.raw ?? '').replaceAll('\r\n', '\n').match(/\n\n/g) ?? []).length;
-    const emptyParagraphCount = Math.max(
-      separatorCount - (prevNonSpaceIndex === -1 || nextNonSpaceIndex === -1 ? 0 : 1),
-      0
-    );
-
-    if (emptyParagraphCount === 0) {
-      return [token];
-    }
-
-    return Array.from({ length: emptyParagraphCount }, (): Tokens.Paragraph => ({
-      type: 'paragraph',
-      raw: '',
-      text: '',
-      tokens: [],
-    }));
+  const resolveImageUrl = (name: string) => getRecipeImageUrl(activeRecipeId, name);
+  const plainExtensions = createBaseExtensions({
+    resolveImageUrl,
+    lazyImages: true,
+    clickableImages: false,
+  });
+  const clickableExtensions = createBaseExtensions({
+    resolveImageUrl,
+    lazyImages: true,
+    clickableImages: true,
   });
 
-  if ('links' in tokens) {
-    return Object.assign(expanded, { links: tokens.links });
-  }
-  return expanded;
+  cachedRenderer = {
+    manager: new MarkdownManager({ extensions: plainExtensions }),
+    clickableSchema: getSchema(clickableExtensions),
+    plainSchema: getSchema(plainExtensions),
+  };
+  return cachedRenderer;
 }
 
 export function markdownToHtml(
-  host: Element,
   value: string | null | undefined,
   recipeId: number | null | undefined,
   clickable = true
 ): string {
-  if (isNullOrEmpty(value)) {
+  if (isNullOrEmpty(value) || value.trim() === '') {
     return '';
   }
 
-  const markedInstance = new Marked();
-  const defaultRenderer = new markedInstance.Renderer();
-
-  markedInstance.use({
-    hooks: {
-      processAllTokens(tokens) {
-        return expandBlankLineParagraphs(tokens);
-      },
-    },
-    renderer: {
-      link(token: Tokens.Link) {
-        const rendered = defaultRenderer.link.call(this, token);
-        return rendered.replace(/^<a /, '<a target="_blank" rel="noopener noreferrer" ');
-      },
-    },
-    extensions: [
-      {
-        name: 'gompImage',
-        level: 'inline',
-        start: (src: string) => src.indexOf('{{image:'),
-        tokenizer: (src: string) => {
-          const match = /^\{\{image:([^}|]+)(?:\|([^}]+))?\}\}/.exec(src);
-          if (match == null) {
-            return undefined;
-          }
-          return {
-            type: 'gompImage',
-            raw: match[0],
-            imageName: match[1],
-            attrString: match[2],
-          };
-        },
-        renderer: (token: Tokens.Generic) => {
-          const imageName = token.imageName as string;
-          const attrString = token.attrString as string | undefined;
-          const url = getRecipeImageUrl(recipeId, imageName);
-
-          let width: string | null = null;
-          let height: string | null = null;
-          if (!isNullOrEmpty(attrString)) {
-            for (const part of attrString.split('|')) {
-              const [k, v] = part.split('=');
-              if (k === 'width' && !isNullOrEmpty(v)) {
-                width = v;
-              }
-              if (k === 'height' && !isNullOrEmpty(v)) {
-                height = v;
-              }
-            }
-          }
-
-          const img = createImageElement(host, imageName, url, width, height);
-          const template = host.ownerDocument.createElement('template');
-          if (!clickable) {
-            template.content.appendChild(img);
-          } else {
-            const a = host.ownerDocument.createElement('a');
-            a.href = url;
-            a.target = '_blank';
-            a.relList.add('noopener', 'noreferrer');
-            a.appendChild(img);
-            template.content.appendChild(a);
-          }
-          return template.innerHTML;
-        },
-      },
-    ],
-  });
-
-  return sanitizeHTML(markedInstance.parse(value, { async: false }));
-}
-
-export function createImageElement(
-  host: Element,
-  imageName: string,
-  src: string,
-  width: string | null | undefined,
-  height: string | null | undefined
-): HTMLImageElement {
-  const img = host.ownerDocument.createElement('img');
-  img.loading = 'lazy';
-  img.src = src;
-  img.alt = imageName;
-  img.dataset.image = imageName;
-  if (!isNullOrEmpty(width)) {
-    const normalizedWidth = width.endsWith('%') || width.endsWith('px') ? width : `${width}px`;
-    img.dataset.width = normalizedWidth;
-    img.style.width = normalizedWidth;
+  const renderer = getMarkdownRenderer();
+  activeRecipeId = recipeId;
+  let doc;
+  try {
+    doc = renderer.manager.parse(value);
+  } finally {
+    activeRecipeId = undefined;
   }
-  if (!isNullOrEmpty(height)) {
-    const normalizedHeight = height.endsWith('%') || height.endsWith('px') ? height : `${height}px`;
-    img.dataset.height = normalizedHeight;
-    img.style.height = normalizedHeight;
+
+  if (doc.content == null || doc.content.length === 0) {
+    return '';
   }
-  return img;
+
+  const schema = clickable ? renderer.clickableSchema : renderer.plainSchema;
+  const html = getHTMLFromFragment(ProseMirrorNode.fromJSON(schema, doc).content, schema);
+  return sanitizeHTML(html);
 }
 
 export function scaleValue(value: number | null | undefined, divider: number, decimalPlaces: number) {
