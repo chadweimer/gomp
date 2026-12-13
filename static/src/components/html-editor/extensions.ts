@@ -5,6 +5,8 @@ export interface GompImageOptions extends ImageOptions {
   resolveImageUrl?: (imageName: string) => string;
 }
 
+type ImageAttributeValue = string | number | null | undefined;
+
 interface GompImageToken extends MarkdownToken {
   isGompImage?: boolean;
   imageName?: string;
@@ -16,7 +18,7 @@ interface GompImageToken extends MarkdownToken {
 }
 
 function parseDimensionAttr(
-  attributes: Record<string, string | number | null | undefined>,
+  attributes: Record<string, ImageAttributeValue>,
   attrName: 'width' | 'height',
   dataAttrName: 'data-width' | 'data-height'
 ): Record<string, string> {
@@ -62,7 +64,7 @@ export const GompImage = Image.extend<GompImageOptions>({
         parseHTML: (element: HTMLElement) => {
           return element.dataset.width != null && element.dataset.width !== '' ? element.dataset.width : element.style.width;
         },
-        renderHTML: (attributes: Record<string, string | number | null | undefined>) =>
+        renderHTML: (attributes: Record<string, ImageAttributeValue>) =>
           parseDimensionAttr(attributes, 'width', 'data-width'),
       },
       height: {
@@ -70,7 +72,7 @@ export const GompImage = Image.extend<GompImageOptions>({
         parseHTML: (element: HTMLElement) => {
           return element.dataset.height != null && element.dataset.height !== '' ? element.dataset.height : element.style.height;
         },
-        renderHTML: (attributes: Record<string, string | number | null | undefined>) =>
+        renderHTML: (attributes: Record<string, ImageAttributeValue>) =>
           parseDimensionAttr(attributes, 'height', 'data-height'),
       },
     };
@@ -151,11 +153,11 @@ export const GompImage = Image.extend<GompImageOptions>({
     const dataImage = attrs['data-image'] as string | null | undefined;
     if (dataImage != null && dataImage !== '') {
       const parts = [`image:${dataImage}`];
-      const width = (attrs.width ?? attrs['data-width']) as string | number | null | undefined;
+      const width = (attrs.width ?? attrs['data-width']) as ImageAttributeValue;
       if (width != null && String(width) !== '') {
         parts.push(`width=${String(width)}`);
       }
-      const height = (attrs.height ?? attrs['data-height']) as string | number | null | undefined;
+      const height = (attrs.height ?? attrs['data-height']) as ImageAttributeValue;
       if (height != null && String(height) !== '') {
         parts.push(`height=${String(height)}`);
       }
