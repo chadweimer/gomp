@@ -64,7 +64,10 @@ func markdownContentDown(ctx context.Context, mc MigrationContext) error {
 }
 
 func migrateContentFormat(ctx context.Context, mc MigrationContext, convert func(string) (string, error)) error {
-	if err := disableContentUpdateTriggers(ctx, mc); err != nil {
+	if err := disableTrigger(ctx, mc, "recipe", "on_recipe_update"); err != nil {
+		return err
+	}
+	if err := disableTrigger(ctx, mc, "recipe_note", "on_recipe_note_update"); err != nil {
 		return err
 	}
 
@@ -76,64 +79,10 @@ func migrateContentFormat(ctx context.Context, mc MigrationContext, convert func
 		return err
 	}
 
-	return enableContentUpdateTriggers(ctx, mc)
-}
-
-func disableContentUpdateTriggers(ctx context.Context, mc MigrationContext) error {
-	switch mc.DriverName {
-	case "postgres":
-		if _, err := mc.Tx.ExecContext(ctx, "ALTER TABLE recipe DISABLE TRIGGER on_recipe_update"); err != nil {
-			return fmt.Errorf("disabling recipe update trigger: %w", err)
-		}
-		if _, err := mc.Tx.ExecContext(ctx, "ALTER TABLE recipe_note DISABLE TRIGGER on_recipe_note_update"); err != nil {
-			return fmt.Errorf("disabling recipe_note update trigger: %w", err)
-		}
-	case "sqlite":
-		if _, err := mc.Tx.ExecContext(ctx, "DROP TRIGGER IF EXISTS on_recipe_update"); err != nil {
-			return fmt.Errorf("dropping recipe update trigger: %w", err)
-		}
-		if _, err := mc.Tx.ExecContext(ctx, "DROP TRIGGER IF EXISTS on_recipe_note_update"); err != nil {
-			return fmt.Errorf("dropping recipe_note update trigger: %w", err)
-		}
-	default:
-		return fmt.Errorf("unsupported driver for trigger suppression: %s", mc.DriverName)
+	if err := enableTrigger(ctx, mc, "recipe", "on_recipe_update"); err != nil {
+		return err
 	}
-	return nil
-}
-
-func enableContentUpdateTriggers(ctx context.Context, mc MigrationContext) error {
-	switch mc.DriverName {
-	case "postgres":
-		if _, err := mc.Tx.ExecContext(ctx, "ALTER TABLE recipe ENABLE TRIGGER on_recipe_update"); err != nil {
-			return fmt.Errorf("enabling recipe update trigger: %w", err)
-		}
-		if _, err := mc.Tx.ExecContext(ctx, "ALTER TABLE recipe_note ENABLE TRIGGER on_recipe_note_update"); err != nil {
-			return fmt.Errorf("enabling recipe_note update trigger: %w", err)
-		}
-	case "sqlite":
-		const createRecipeTrigger = `
-CREATE TRIGGER on_recipe_update
-    AFTER UPDATE ON recipe
-BEGIN
-    UPDATE recipe SET modified_at = CURRENT_TIMESTAMP WHERE id = NEW.id;
-END;`
-		if _, err := mc.Tx.ExecContext(ctx, createRecipeTrigger); err != nil {
-			return fmt.Errorf("recreating recipe update trigger: %w", err)
-		}
-
-		const createNoteTrigger = `
-CREATE TRIGGER on_recipe_note_update
-    AFTER UPDATE ON recipe_note
-BEGIN
-    UPDATE recipe_note SET modified_at = CURRENT_TIMESTAMP WHERE id = NEW.id;
-END;`
-		if _, err := mc.Tx.ExecContext(ctx, createNoteTrigger); err != nil {
-			return fmt.Errorf("recreating recipe_note update trigger: %w", err)
-		}
-	default:
-		return fmt.Errorf("unsupported driver for trigger restoration: %s", mc.DriverName)
-	}
-	return nil
+	return enableTrigger(ctx, mc, "recipe_note", "on_recipe_note_update")
 }
 
 func migrateRecipeContent(ctx context.Context, mc MigrationContext, convert func(string) (string, error)) error {
