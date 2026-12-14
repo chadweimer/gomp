@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { fetchMocker } from '../../../vitest.setup';
 import { api } from '../../helpers/api';
 import { AccessLevel, AppConfiguration, AppInfo, SearchFilter, SortBy, SortDir, User } from '../../helpers/schema.gen';
-import { getDefaultSearchFilter } from '../../models';
+import { getDefaultSearchFilter, SearchViewMode } from '../../models';
 import { clearTestStorage } from '../../testing/context-helpers';
 import './app-root';
 import type { AppRoot } from './app-root';
@@ -530,6 +530,84 @@ describe('app-root', () => {
       searchMenuButton?.click();
 
       expect(popover?.present).toHaveBeenCalled();
+    });
+  });
+
+  describe('search scroll position', () => {
+    beforeEach(() => {
+      setCurrentUser({ id: 1, username: 'testuser', accessLevel: AccessLevel.Viewer });
+
+      fetchMocker.mockResponse((req: Request) => {
+        if (req.url.match(/\/app\/info$/)) {
+          return { status: 200, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(mockInfo) };
+        }
+        if (req.url.match(/\/app\/configuration$/)) {
+          return { status: 200, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(mockConfig) };
+        }
+        if (req.url.includes('/recipes')) {
+          return {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ total: 100, recipes: [] }),
+          };
+        }
+        if (req.url.includes('/tags')) {
+          return {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ total: 0, tags: [] }),
+          };
+        }
+        return { status: 404 };
+      });
+    });
+
+    it.each([
+      {
+        description: 'changing page forward',
+        initialPage: 1,
+        action: (el: AppRoot) => el.searchCtx.setPage(2),
+        expectedPage: 2,
+      },
+      {
+        description: 'changing page backward',
+        initialPage: 2,
+        action: (el: AppRoot) => el.searchCtx.setPage(1),
+        expectedPage: 1,
+      },
+      {
+        description: 'changing search filter',
+        initialPage: 2,
+        action: (el: AppRoot) => el.searchCtx.setFilter({ ...el.searchCtx.filter, query: 'soup' }),
+        expectedPage: 1,
+      },
+      {
+        description: 'changing search settings',
+        initialPage: 2,
+        action: (el: AppRoot) => el.searchCtx.setSettings({ ...el.searchCtx.settings, viewMode: SearchViewMode.List }),
+        expectedPage: 1,
+      },
+      {
+        description: 'changing results per page',
+        initialPage: 2,
+        action: (el: AppRoot) => el.searchCtx.setResultsPerPage(60),
+        expectedPage: 1,
+      },
+    ])('resets scrollPosition to 0 when $description', async ({ initialPage, action, expectedPage }) => {
+      sessionStorage.setItem('searchPage', JSON.stringify(initialPage));
+      const el = await fixture<AppRoot>(html`<app-root></app-root>`);
+      await el.updateComplete;
+
+      el.searchCtx.setScrollPosition(450);
+      await el.updateComplete;
+      expect(el.searchCtx.scrollPosition).toBe(450);
+
+      action(el);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      await el.updateComplete;
+
+      expect(el.searchCtx.scrollPosition).toBe(0);
+      expect(el.searchCtx.page).toBe(expectedPage);
     });
   });
 

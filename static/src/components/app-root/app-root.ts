@@ -444,8 +444,8 @@ export class AppRoot extends LitElement {
   private onSearchParamChanged(isPageOnly: boolean) {
     if (!isPageOnly) {
       this.searchCtx.setPage(1);
-      this.searchScrollPosition = 0;
     }
+    this.searchScrollPosition = 0;
     this.updateSearchContext();
     this.executeSearch().catch(console.error);
   }
