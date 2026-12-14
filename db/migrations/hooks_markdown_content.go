@@ -165,10 +165,20 @@ func newHTMLToMarkdownConverter() *converter.Converter {
 	conv := converter.NewConverter(
 		converter.WithPlugins(
 			base.NewBasePlugin(),
-			commonmark.NewCommonmarkPlugin(),
+			commonmark.NewCommonmarkPlugin(
+				commonmark.WithListEndComment(false),
+			),
 			strikethrough.NewStrikethroughPlugin(),
 		),
 	)
+
+	// Render unsupported block/inline tags as plain paragraphs or inline text to match editor/viewer support.
+	for _, tag := range []string{"h1", "h2", "h3", "h4", "h5", "h6", "pre"} {
+		conv.Register.RendererFor(tag, converter.TagTypeBlock, base.RenderAsPlaintextWrapper, converter.PriorityEarly)
+	}
+	for _, tag := range []string{"code", "var", "samp", "kbd", "tt"} {
+		conv.Register.RendererFor(tag, converter.TagTypeInline, base.RenderAsPlaintextWrapper, converter.PriorityEarly)
+	}
 
 	// Preserve <u> as inline HTML while converting its children as Markdown.
 	conv.Register.RendererFor("u", converter.TagTypeInline, renderAsHTMLWrapper, converter.PriorityStandard)

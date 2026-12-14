@@ -90,6 +90,31 @@ func Test_htmlToMarkdown(t *testing.T) {
 			input: "<p>Mix {{image:my_pancakes_1.jpg}} then {{image:my_pancakes_2.png|width=300|height=400px}}</p>",
 			want:  "Mix {{image:my_pancakes_1.jpg}} then {{image:my_pancakes_2.png|width=300|height=400px}}",
 		},
+		{
+			name:  "headings flattened to plain paragraphs",
+			input: "<h1>Title</h1><h2><strong>Bold</strong> Sub</h2><p>Body</p>",
+			want:  "Title\n\n**Bold** Sub\n\nBody",
+		},
+		{
+			name:  "inline code and semantic code tags flattened to plain text",
+			input: "<p>Use <code>foo_bar</code> and <kbd>Ctrl+C</kbd>.</p>",
+			want:  "Use foo\\_bar and Ctrl+C.",
+		},
+		{
+			name:  "pre and code blocks flattened to plain text",
+			input: "<p>Before</p><pre><code>line 1\nline 2</code></pre><p>After</p>",
+			want:  "Before\n\nline 1\nline 2\n\nAfter",
+		},
+		{
+			name:  "adjacent lists without list-end comment",
+			input: "<ul><li>a</li></ul><ul><li>b</li></ul>",
+			want:  "- a\n\n- b",
+		},
+		{
+			name:  "adjacent mixed lists without list-end comment",
+			input: "<ul><li>a</li></ul><ol><li>b</li></ol>",
+			want:  "- a\n\n1. b",
+		},
 	}
 
 	for _, test := range tests {

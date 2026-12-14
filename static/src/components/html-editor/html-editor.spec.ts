@@ -331,4 +331,37 @@ describe('html-editor', () => {
     const val = el.getCleanMarkdown();
     expect(val).toBe('**Initial** <u>text</u>');
   });
+
+  it('loads Markdown with headings, code, and tables defensively without throwing', async () => {
+    const md = [
+      '# **Title**',
+      '',
+      'Use `foo` here',
+      '',
+      '```',
+      'line 1',
+      '```',
+      '',
+      '| Item | Qty |',
+      '| --- | --- |',
+      '| Flour | 1 cup |',
+    ].join('\n');
+
+    const el = await fixture<HTMLEditor>(html`<html-editor .value=${md}></html-editor>`);
+    const out = el.getCleanMarkdown();
+    expect(out).toContain('**Title**');
+    expect(out).toContain('Use foo here');
+    expect(out).toContain('line 1');
+    expect(out).toContain('Flour | 1 cup');
+  });
+
+  it('loads migrated bare URLs with escaped underscores as plain text', async () => {
+    const el = await fixture<HTMLEditor>(
+      html`<html-editor .value=${'See https://en.wikipedia.org/wiki/Chocolate\\_chip\\_cookie.'}></html-editor>`,
+    );
+
+    const editorContent = el.renderRoot.querySelector('.editor-content');
+    expect(editorContent?.querySelector('a')).toBeNull();
+    expect(editorContent?.textContent).toContain('https://en.wikipedia.org/wiki/Chocolate_chip_cookie.');
+  });
 });

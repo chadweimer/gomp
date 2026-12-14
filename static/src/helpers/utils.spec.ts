@@ -105,5 +105,34 @@ describe('utils', () => {
       expect(markdownToHtml('\n\ntext', 1)).toBe('<p></p><p>text</p>');
       expect(markdownToHtml('text\n\n', 1)).toBe('<p>text</p><p></p>');
     });
+
+    it('renders headings as paragraphs instead of throwing', () => {
+      expect(markdownToHtml('# **Title** here\n\nBody', 1)).toBe('<p><strong>Title</strong> here</p><p>Body</p>');
+      expect(markdownToHtml('Title\n---\n\nBody', 1)).toBe('<p>Title</p><p>Body</p>');
+    });
+
+    it('preserves text inside inline codespans, fenced code blocks, and tables', () => {
+      expect(markdownToHtml('Use `a < b & c` here', 1)).toBe('<p>Use a &lt; b &amp; c here</p>');
+      expect(markdownToHtml('```\nline 1\nline 2\n```', 1)).toBe('<p>line 1<br>line 2</p>');
+      expect(markdownToHtml('| **Item** | Qty |\n| --- | --- |\n| Flour | 1 cup |', 1)).toBe(
+        '<p><strong>Item</strong> | Qty</p><p>Flour | 1 cup</p>',
+      );
+    });
+
+    it('keeps bare URLs and emails as plain text while preserving explicit links and strikethrough', () => {
+      expect(markdownToHtml('See https://en.wikipedia.org/wiki/Chocolate\\_chip\\_cookie.', 1)).toBe(
+        '<p>See https://en.wikipedia.org/wiki/Chocolate_chip_cookie.</p>',
+      );
+      expect(markdownToHtml('Contact john\\_doe@example.com.', 1)).toBe(
+        '<p>Contact john_doe@example.com.</p>',
+      );
+      expect(markdownToHtml('See [recipe](https://en.wikipedia.org/wiki/Chocolate_chip_cookie).', 1)).toBe(
+        '<p>See <a target="_blank" rel="noopener noreferrer" href="https://en.wikipedia.org/wiki/Chocolate_chip_cookie">recipe</a>.</p>',
+      );
+      expect(markdownToHtml('See <https://en.wikipedia.org/wiki/Chocolate_chip_cookie>.', 1)).toBe(
+        '<p>See <a target="_blank" rel="noopener noreferrer" href="https://en.wikipedia.org/wiki/Chocolate_chip_cookie">https://en.wikipedia.org/wiki/Chocolate_chip_cookie</a>.</p>',
+      );
+      expect(markdownToHtml('Use ~~margarine~~ butter.', 1)).toBe('<p>Use <s>margarine</s> butter.</p>');
+    });
   });
 });

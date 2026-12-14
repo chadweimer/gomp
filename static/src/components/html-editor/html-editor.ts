@@ -2,12 +2,11 @@ import { InputCustomEvent, isPlatform } from '@ionic/core';
 import { ChainedCommands, Editor } from '@tiptap/core';
 import { Selection } from '@tiptap/extensions';
 import InvisibleCharacters, { HardBreakNode, ParagraphNode } from '@tiptap/extension-invisible-characters';
-import { Markdown } from '@tiptap/markdown';
 import { LitElement, html, css, PropertyValues, nothing } from 'lit';
 import { customElement, property, state, query } from 'lit/decorators.js';
 import { emit, isNullOrEmpty } from '../../helpers/utils';
 import { globalStyles } from '../../global/shared-styles';
-import { createBaseExtensions, GompImage } from './extensions';
+import { createBaseExtensions, GompImage, GompMarkdown } from './extensions';
 import '../app-icon/app-icon';
 
 type Panel = 'imagePicker' | 'linkPanel' | 'helpPanel';
@@ -522,7 +521,7 @@ export class HTMLEditor extends LitElement {
         resolveImageUrl: (name) => this.resolveImageUrl(name),
         resizableImages: true,
       }),
-      Markdown.configure({
+      GompMarkdown.configure({
         indentation: {
           style: 'space',
           size: 2,

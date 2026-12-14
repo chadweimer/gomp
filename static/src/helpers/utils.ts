@@ -5,7 +5,7 @@ import { Node as ProseMirrorNode, Schema } from '@tiptap/pm/model';
 import DOMPurify from 'dompurify';
 import { AccessLevel, User, YesNoAny } from './schema.gen';
 import { SwipeDirection } from '../models';
-import { createBaseExtensions } from '../components/html-editor/extensions';
+import { configureMarkdownManager, createBaseExtensions } from '../components/html-editor/extensions';
 
 export interface ComponentWithActivatedCallback {
   activatedCallback?: () => Promise<void>;
@@ -239,7 +239,7 @@ function getMarkdownRenderer(): MarkdownRenderer {
   });
 
   cachedRenderer = {
-    manager: new MarkdownManager({ extensions: plainExtensions }),
+    manager: configureMarkdownManager(new MarkdownManager({ extensions: plainExtensions })),
     clickableSchema: getSchema(clickableExtensions),
     plainSchema: getSchema(plainExtensions),
   };

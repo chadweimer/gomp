@@ -1,5 +1,6 @@
-import { Extensions, JSONContent, MarkdownParseHelpers, MarkdownToken, mergeAttributes } from '@tiptap/core';
+import { Extension, Extensions, JSONContent, MarkdownParseHelpers, MarkdownToken, mergeAttributes } from '@tiptap/core';
 import Image, { ImageOptions } from '@tiptap/extension-image';
+import { Markdown, MarkdownManager } from '@tiptap/markdown';
 import StarterKit from '@tiptap/starter-kit';
 
 export interface GompImageOptions extends ImageOptions {
@@ -25,6 +26,91 @@ interface GompImageToken extends MarkdownToken {
   title?: string;
   text?: string;
 }
+
+interface HeadingToken extends MarkdownToken {
+  tokens?: MarkdownToken[];
+}
+
+interface TextContentToken extends MarkdownToken {
+  text?: string;
+}
+
+interface TableCellToken {
+  tokens?: MarkdownToken[];
+  text?: string;
+}
+
+interface TableToken extends MarkdownToken {
+  header?: TableCellToken[];
+  rows?: TableCellToken[][];
+}
+
+// Defensive fallbacks for Markdown tokens whose extensions are intentionally disabled in StarterKit
+// so neither the static viewer nor the editor crashes or silently drops text.
+const HeadingMarkdownFallback = Extension.create({
+  name: 'headingMarkdownFallback',
+  markdownTokenName: 'heading',
+  parseMarkdown(token: HeadingToken, helpers: MarkdownParseHelpers) {
+    const content = Array.isArray(token.tokens) ? helpers.parseInline(token.tokens) : [];
+    return helpers.createNode('paragraph', undefined, content);
+  },
+});
+
+const CodespanMarkdownFallback = Extension.create({
+  name: 'codespanMarkdownFallback',
+  markdownTokenName: 'codespan',
+  parseMarkdown(token: TextContentToken, helpers: MarkdownParseHelpers) {
+    const text = typeof token.text === 'string' ? token.text : '';
+    return text !== '' ? helpers.createTextNode(text) : [];
+  },
+});
+
+const CodeBlockMarkdownFallback = Extension.create({
+  name: 'codeBlockMarkdownFallback',
+  markdownTokenName: 'code',
+  parseMarkdown(token: TextContentToken, helpers: MarkdownParseHelpers) {
+    const raw = typeof token.text === 'string' ? token.text : '';
+    const content: JSONContent[] = [];
+    for (const [index, line] of raw.split('\n').entries()) {
+      if (index > 0) {
+        content.push({ type: 'hardBreak' });
+      }
+      if (line !== '') {
+        content.push(helpers.createTextNode(line));
+      }
+    }
+    return helpers.createNode('paragraph', undefined, content);
+  },
+});
+
+const TableMarkdownFallback = Extension.create({
+  name: 'tableMarkdownFallback',
+  markdownTokenName: 'table',
+  parseMarkdown(token: TableToken, helpers: MarkdownParseHelpers) {
+    const rows: TableCellToken[][] = [];
+    if (Array.isArray(token.header) && token.header.length > 0) {
+      rows.push(token.header);
+    }
+    if (Array.isArray(token.rows)) {
+      rows.push(...token.rows);
+    }
+
+    return rows.map((row) => {
+      const content: JSONContent[] = [];
+      for (const [index, cell] of row.entries()) {
+        if (index > 0) {
+          content.push(helpers.createTextNode(' | '));
+        }
+        if (Array.isArray(cell.tokens)) {
+          content.push(...helpers.parseInline(cell.tokens));
+        } else if (typeof cell.text === 'string' && cell.text !== '') {
+          content.push(helpers.createTextNode(cell.text));
+        }
+      }
+      return helpers.createNode('paragraph', undefined, content);
+    });
+  },
+});
 
 function parseDimensionAttr(
   attributes: Record<string, ImageAttributeValue>,
@@ -191,6 +277,36 @@ export const GompImage = Image.extend<GompImageOptions>({
   },
 });
 
+const configuredMarkedInstances = new WeakSet<object>();
+
+// Disable GFM bare URL/email autolinking during Markdown parsing so migrated plain-text URLs
+// (including ones with escaped underscores like '\_') stay plain text instead of broken links.
+export function configureMarkdownManager(manager: MarkdownManager): MarkdownManager {
+  const markedInstance = manager.instance;
+  if (!configuredMarkedInstances.has(markedInstance)) {
+    markedInstance.use({
+      tokenizer: {
+        url: () => undefined,
+      },
+    });
+    configuredMarkedInstances.add(markedInstance);
+  }
+  return manager;
+}
+
+export const GompMarkdown = Markdown.extend({
+  addStorage() {
+    const storage = this.parent?.();
+    if (storage?.manager != null) {
+      configureMarkdownManager(storage.manager);
+      return storage;
+    }
+    return {
+      manager: configureMarkdownManager(new MarkdownManager({ extensions: [] })),
+    };
+  },
+});
+
 export function createBaseExtensions(options: BaseExtensionsOptions = {}): Extensions {
   return [
     StarterKit.configure({
@@ -206,6 +322,10 @@ export function createBaseExtensions(options: BaseExtensionsOptions = {}): Exten
       },
       trailingNode: false,
     }),
+    HeadingMarkdownFallback,
+    CodespanMarkdownFallback,
+    CodeBlockMarkdownFallback,
+    TableMarkdownFallback,
     GompImage.configure({
       inline: true,
       clickable: options.clickableImages === true,
