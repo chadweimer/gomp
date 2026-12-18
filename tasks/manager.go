@@ -179,7 +179,7 @@ func (m *Manager) List(ctx context.Context, filter TaskFilter) ([]models.Task, e
 	return m.store.List(ctx, filter)
 }
 
-func (m *Manager) startPruner(interval time.Duration, maxAge time.Duration, maxCapacity int) {
+func (m *Manager) startPruner(interval, maxAge time.Duration, maxCapacity int) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 

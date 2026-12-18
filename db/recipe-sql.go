@@ -276,7 +276,7 @@ func (d *sqlRecipeDriver) BulkDelete(ctx context.Context, ids []int64) error {
 	})
 }
 
-func (d *sqlRecipeDriver) Find(ctx context.Context, filter *models.SearchFilter, page int64, count int64) (*[]models.RecipeCompact, int64, error) {
+func (d *sqlRecipeDriver) Find(ctx context.Context, filter *models.SearchFilter, page, count int64) (*[]models.RecipeCompact, int64, error) {
 	whereStmt := "WHERE r.current_state IS NOT NULL"
 	whereArgs := make([]any, 0)
 	var err error

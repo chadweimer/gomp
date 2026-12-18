@@ -211,7 +211,7 @@ func (h apiHandler) addUserSearchFilterImpl(ctx context.Context, userID int64, f
 	return filter, nil
 }
 
-func (h apiHandler) saveUserSearchFilterImpl(ctx context.Context, userID int64, filterID int64, filter *models.SavedSearchFilter) error {
+func (h apiHandler) saveUserSearchFilterImpl(ctx context.Context, userID, filterID int64, filter *models.SavedSearchFilter) error {
 	// Make sure the ID is set in the object
 	if filter.ID == nil {
 		filter.ID = &filterID

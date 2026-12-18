@@ -13,7 +13,7 @@ type sqlTagDriver struct {
 	Db *sqlx.DB
 }
 
-func (d *sqlTagDriver) List(ctx context.Context, sortBy models.TagSortBy, sortDir models.SortDir, page int64, count int64) (*[]models.Tag, int64, error) {
+func (d *sqlTagDriver) List(ctx context.Context, sortBy models.TagSortBy, sortDir models.SortDir, page, count int64) (*[]models.Tag, int64, error) {
 	var (
 		total int64
 		args  = make([]any, 0)

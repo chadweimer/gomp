@@ -197,7 +197,7 @@ type RecipeDriver interface {
 	BulkDelete(ctx context.Context, ids []int64) error
 
 	// Find retrieves all recipes matching the specified search filter and within the range specified.
-	Find(ctx context.Context, filter *models.SearchFilter, page int64, count int64) (*[]models.RecipeCompact, int64, error)
+	Find(ctx context.Context, filter *models.SearchFilter, page, count int64) (*[]models.RecipeCompact, int64, error)
 }
 
 // UserDriver provides functionality to edit and authenticate users.
@@ -238,7 +238,7 @@ type UserSearchFilterDriver interface {
 
 	// Read retrieves the information about the search filter from the database, if found.
 	// If no filter exists with the specified ID, a ErrNotFound error is returned.
-	Read(ctx context.Context, userID int64, filterID int64) (*models.SavedSearchFilter, error)
+	Read(ctx context.Context, userID, filterID int64) (*models.SavedSearchFilter, error)
 
 	// Update stores the filter in the database by updating the existing record with the specified
 	// id using a dedicated transaction that is committed if there are not errors.
@@ -246,7 +246,7 @@ type UserSearchFilterDriver interface {
 
 	// Delete removes the specified filter from the database using a dedicated transaction
 	// that is committed if there are not errors.
-	Delete(ctx context.Context, userID int64, filterID int64) error
+	Delete(ctx context.Context, userID, filterID int64) error
 
 	// List retrieves a user's saved search filters according to pagination parameters.
 	// Returns a slice of SavedSearchFilterCompact items, the total count of search filters, and any error encountered.
@@ -268,5 +268,5 @@ type UserSettingsDriver interface {
 type TagDriver interface {
 	// List retrieves tags across all recipes in the database according to sort and pagination parameters.
 	// Returns a slice of Tag items, the total count of unique tags, and any error encountered.
-	List(ctx context.Context, sortBy models.TagSortBy, sortDir models.SortDir, page int64, count int64) (*[]models.Tag, int64, error)
+	List(ctx context.Context, sortBy models.TagSortBy, sortDir models.SortDir, page, count int64) (*[]models.Tag, int64, error)
 }
