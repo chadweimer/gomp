@@ -34,48 +34,50 @@ describe('utils', () => {
       expect(toStorageHtml(globalThis.document.body, input)).toBe(input);
     });
 
-    it('replaces image elements with data-image attribute with image sentinels', () => {
-      const input = 'Step 1: Mix. <img src="/uploads/recipes/42/thumbs/pancakes.jpg" alt="pancakes.jpg" data-image="pancakes.jpg"> Step 2: Cook.';
+    it.each([
+      {
+        scenario: 'replaces image elements with data-image attribute with image sentinels',
+        input: 'Step 1: Mix. <img src="/uploads/recipes/42/thumbs/pancakes.jpg" alt="pancakes.jpg" data-image="pancakes.jpg"> Step 2: Cook.',
+        expected: 'Step 1: Mix. {{image:pancakes.jpg}} Step 2: Cook.',
+      },
+      {
+        scenario: 'replaces image elements with width and height attribute with extended sentinels',
+        input: '<img src="/thumbs/pancakes.jpg" alt="pancakes.jpg" data-image="pancakes.jpg" data-width="300" data-height="400px">',
+        expected: '{{image:pancakes.jpg|width=300|height=400px}}',
+      },
+      {
+        scenario: 'replaces multiple image elements with their corresponding sentinels',
+        input: '<img src="/thumbs/first.png" data-image="first.png"> then <img src="/thumbs/second.png" data-image="second.png">',
+        expected: '{{image:first.png}} then {{image:second.png}}',
+      },
+      {
+        scenario: 'leaves image elements without data-image attribute intact',
+        input: '<p>Photo: <img src="https://example.com/external.png" alt="external"></p>',
+        expected: '<p>Photo: <img src="https://example.com/external.png" alt="external"></p>',
+      },
+      {
+        scenario: 'handles mixed images with and without data-image attributes',
+        input: '<img src="/thumbs/local.png" data-image="local.png"><img src="https://example.com/external.png" alt="external">',
+        expected: '{{image:local.png}}<img src="https://example.com/external.png" alt="external">',
+      },
+    ])('$scenario', ({ input, expected }) => {
       const output = toStorageHtml(globalThis.document.body, input);
-      expect(output).toBe('Step 1: Mix. {{image:pancakes.jpg}} Step 2: Cook.');
+      expect(output).toBe(expected);
     });
 
-    it('replaces image elements with width and height attribute with extended sentinels', () => {
-      const input = '<img src="/thumbs/pancakes.jpg" alt="pancakes.jpg" data-image="pancakes.jpg" data-width="300" data-height="400px">';
-      const output = toStorageHtml(globalThis.document.body, input);
-      expect(output).toBe('{{image:pancakes.jpg|width=300|height=400px}}');
-    });
-
-    it('replaces multiple image elements with their corresponding sentinels', () => {
-      const input = '<img src="/thumbs/first.png" data-image="first.png"> then <img src="/thumbs/second.png" data-image="second.png">';
-      const output = toStorageHtml(globalThis.document.body, input);
-      expect(output).toBe('{{image:first.png}} then {{image:second.png}}');
-    });
-
-    it('leaves image elements without data-image attribute intact', () => {
-      const input = '<p>Photo: <img src="https://example.com/external.png" alt="external"></p>';
-      const output = toStorageHtml(globalThis.document.body, input);
+    it.each([
+      {
+        scenario: 'round-trips with toPresentationHtml when clickable is false',
+        input: 'Step 1: Mix. {{image:pancakes.jpg}} Step 2: Cook.',
+      },
+      {
+        scenario: 'round-trips with toPresentationHtml with height attribute',
+        input: 'Step 1: Mix. {{image:pancakes.jpg|height=300px}} Step 2: Cook.',
+      },
+    ])('$scenario', ({ input }) => {
+      const presentation = toPresentationHtml(globalThis.document.body, input, 42, false);
+      const output = toStorageHtml(globalThis.document.body, presentation);
       expect(output).toBe(input);
-    });
-
-    it('handles mixed images with and without data-image attributes', () => {
-      const input = '<img src="/thumbs/local.png" data-image="local.png"><img src="https://example.com/external.png" alt="external">';
-      const output = toStorageHtml(globalThis.document.body, input);
-      expect(output).toBe('{{image:local.png}}<img src="https://example.com/external.png" alt="external">');
-    });
-
-    it('round-trips with toPresentationHtml when clickable is false', () => {
-      const original = 'Step 1: Mix. {{image:pancakes.jpg}} Step 2: Cook.';
-      const presentation = toPresentationHtml(globalThis.document.body, original, 42, false);
-      const storage = toStorageHtml(globalThis.document.body, presentation);
-      expect(storage).toBe(original);
-    });
-
-    it('round-trips with toPresentationHtml with height attribute', () => {
-      const original = 'Step 1: Mix. {{image:pancakes.jpg|height=300px}} Step 2: Cook.';
-      const presentation = toPresentationHtml(globalThis.document.body, original, 42, false);
-      const storage = toStorageHtml(globalThis.document.body, presentation);
-      expect(storage).toBe(original);
     });
   });
 
@@ -86,28 +88,28 @@ describe('utils', () => {
       expect(toPresentationHtml(globalThis.document.body, undefined, 1)).toBe('');
     });
 
-    it('replaces image sentinels with clickable thumbnail images by default', () => {
-      const directions = 'Step 1: Mix. {{image:pancakes.jpg}} Step 2: Cook.';
-      const output = toPresentationHtml(globalThis.document.body, directions, 42);
-      expect(output).toBe(
-        'Step 1: Mix. <a href="/uploads/recipes/42/images/pancakes.jpg" target="_blank" rel="noopener noreferrer"><img src="/uploads/recipes/42/images/pancakes.jpg" alt="pancakes.jpg" data-image="pancakes.jpg"></a> Step 2: Cook.',
-      );
-    });
-
-    it('replaces image sentinels with plain thumbnail images when makeClickable is false', () => {
-      const directions = 'Step 1: Mix. {{image:pancakes.jpg}} Step 2: Cook.';
-      const output = toPresentationHtml(globalThis.document.body, directions, 42, false);
-      expect(output).toBe(
-        'Step 1: Mix. <img src="/uploads/recipes/42/images/pancakes.jpg" alt="pancakes.jpg" data-image="pancakes.jpg"> Step 2: Cook.',
-      );
-    });
-
-    it('handles multiple image sentinels', () => {
-      const directions = '{{image:first.png}} then {{image:second.png}}';
-      const output = toPresentationHtml(globalThis.document.body, directions, 10, false);
-      expect(output).toBe(
-        '<img src="/uploads/recipes/10/images/first.png" alt="first.png" data-image="first.png"> then <img src="/uploads/recipes/10/images/second.png" alt="second.png" data-image="second.png">',
-      );
+    it.each([
+      {
+        scenario: 'replaces image sentinels with clickable thumbnail images by default',
+        input: 'Step 1: Mix. {{image:pancakes.jpg}} Step 2: Cook.',
+        clickable: undefined,
+        expected: 'Step 1: Mix. <a href="/uploads/recipes/42/images/pancakes.jpg" target="_blank" rel="noopener noreferrer"><img src="/uploads/recipes/42/images/pancakes.jpg" alt="pancakes.jpg" data-image="pancakes.jpg"></a> Step 2: Cook.',
+      },
+      {
+        scenario: 'replaces image sentinels with plain thumbnail images when makeClickable is false',
+        input: 'Step 1: Mix. {{image:pancakes.jpg}} Step 2: Cook.',
+        clickable: false,
+        expected: 'Step 1: Mix. <img src="/uploads/recipes/42/images/pancakes.jpg" alt="pancakes.jpg" data-image="pancakes.jpg"> Step 2: Cook.',
+      },
+      {
+        scenario: 'handles multiple image sentinels',
+        input: '{{image:first.png}} then {{image:second.png}}',
+        clickable: false,
+        expected: '<img src="/uploads/recipes/42/images/first.png" alt="first.png" data-image="first.png"> then <img src="/uploads/recipes/42/images/second.png" alt="second.png" data-image="second.png">',
+      },
+    ])('$scenario', ({ input, clickable, expected }) => {
+      const output = toPresentationHtml(globalThis.document.body, input, 42, clickable);
+      expect(output).toBe(expected);
     });
   });
 });

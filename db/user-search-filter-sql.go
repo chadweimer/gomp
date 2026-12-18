@@ -98,13 +98,13 @@ func (*sqlUserSearchFilterDriver) setTagsImpl(ctx context.Context, filterID int6
 	return nil
 }
 
-func (d *sqlUserSearchFilterDriver) Read(ctx context.Context, userID int64, filterID int64) (*models.SavedSearchFilter, error) {
+func (d *sqlUserSearchFilterDriver) Read(ctx context.Context, userID, filterID int64) (*models.SavedSearchFilter, error) {
 	return get(d.Db, func(db sqlx.QueryerContext) (*models.SavedSearchFilter, error) {
 		return d.readImpl(ctx, userID, filterID, db)
 	})
 }
 
-func (*sqlUserSearchFilterDriver) readImpl(ctx context.Context, userID int64, filterID int64, db sqlx.QueryerContext) (*models.SavedSearchFilter, error) {
+func (*sqlUserSearchFilterDriver) readImpl(ctx context.Context, userID, filterID int64, db sqlx.QueryerContext) (*models.SavedSearchFilter, error) {
 	filter := new(models.SavedSearchFilter)
 
 	if err := sqlx.GetContext(ctx, db, filter, "SELECT * FROM search_filter WHERE id = $1 AND user_id = $2", filterID, userID); err != nil {
@@ -190,13 +190,13 @@ func (d *sqlUserSearchFilterDriver) updateImpl(ctx context.Context, filter *mode
 	return d.setTagsImpl(ctx, *filter.ID, filter.Tags, db)
 }
 
-func (d *sqlUserSearchFilterDriver) Delete(ctx context.Context, userID int64, filterID int64) error {
+func (d *sqlUserSearchFilterDriver) Delete(ctx context.Context, userID, filterID int64) error {
 	return tx(ctx, d.Db, func(db *sqlx.Tx) error {
 		return d.deleteImpl(ctx, userID, filterID, db)
 	})
 }
 
-func (*sqlUserSearchFilterDriver) deleteImpl(ctx context.Context, userID int64, filterID int64, db sqlx.ExecerContext) error {
+func (*sqlUserSearchFilterDriver) deleteImpl(ctx context.Context, userID, filterID int64, db sqlx.ExecerContext) error {
 	_, err := db.ExecContext(ctx, "DELETE FROM search_filter WHERE id = $1 AND user_id = $2", filterID, userID)
 	return err
 }
